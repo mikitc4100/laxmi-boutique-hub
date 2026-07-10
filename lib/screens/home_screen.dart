@@ -21,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int pendingOrders = 0;
   int readyOrders = 0;
   int deliveredOrders = 0;
+  int totalDesigns = 0;
 
   @override
   void initState() {
@@ -30,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void loadDashboard() {
     final orders = DatabaseService.getOrderBox().values.whereType<Map>();
+    totalDesigns = DatabaseService.getDesignBox().length;
     final mobiles = <String>{};
 
     totalOrders = 0;
@@ -173,16 +175,27 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 15),
             GridView.count(
               crossAxisCount: 2,
+              childAspectRatio: 0.75,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               children: [
-                const DashboardCard(
-                  icon: Icons.image,
-                  title: "Designs",
-                  value: "0",
-                ),
+               DashboardCard(
+  icon: Icons.image,
+  title: "Designs",
+  value: "$totalDesigns",
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const DesignGalleryScreen(),
+      ),
+    ).then((_) {
+      loadDashboard();
+    });
+  },
+),
                 DashboardCard(
                   icon: Icons.people,
                   title: "Customers",

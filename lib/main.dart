@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:laxmi_boutique/screens/home_screen.dart';
 import 'package:laxmi_boutique/services/database_service.dart';
+import 'package:laxmi_boutique/services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Initialize Database
   await DatabaseService.init();
+
+  // Initialize Notification Service
+  await NotificationService.instance.init();
 
   runApp(const LaxmiBoutiqueApp());
 }

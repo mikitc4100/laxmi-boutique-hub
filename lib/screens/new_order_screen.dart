@@ -21,83 +21,145 @@ class NewOrderScreen extends StatefulWidget {
 class _NewOrderScreenState extends State<NewOrderScreen> {
   final customerNameController = TextEditingController();
   final mobileController = TextEditingController();
+  void loadCustomerByMobile(String mobile) {
+  if (mobile.length < 10) return;
+
+  final customer = DatabaseService.getCustomerByMobile(mobile);
+
+  if (customer != null) {
+    setState(() {
+      customerNameController.text = customer["name"] ?? "";
+      addressController.text = customer["address"] ?? "";
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+  const SnackBar(
+    content: Text("Customer Found ✓"),
+    duration: Duration(seconds: 1),
+  ),
+);
+  }
+}
   final addressController = TextEditingController();
   final discountController = TextEditingController(text: "0");
   final advanceController = TextEditingController(text: "0");
 
   final List<Map<String, dynamic>> allDesigns = [];
   final List<Map<String, dynamic>> selectedDesigns = [];
-  final List<String> statuses = ["Pending", "Ready", "Delivered"];
+  final List<String> statuses = [
+    "Pending",
+    "Ready",
+    "Delivered",
+  ];
 
   late String orderId;
   late DateTime orderDate;
   late DateTime deliveryDate;
+
   String status = "Pending";
 
   bool get isEditing => widget.order != null;
 
   double get subtotal {
-    return selectedDesigns.fold<double>(0, (sum, design) {
-      final price = double.tryParse(design["price"].toString()) ?? 0;
-      final quantity = int.tryParse(design["quantity"].toString()) ?? 1;
-      return sum + (price * quantity);
-    });
+    return selectedDesigns.fold<double>(
+      0,
+      (sum, design) {
+        final price =
+            double.tryParse(design["price"].toString()) ?? 0;
+
+        final quantity =
+            int.tryParse(design["quantity"].toString()) ?? 1;
+
+        return sum + (price * quantity);
+      },
+    );
   }
 
-  double get discount => double.tryParse(discountController.text) ?? 0;
+  double get discount =>
+      double.tryParse(discountController.text) ?? 0;
 
-  double get advance => double.tryParse(advanceController.text) ?? 0;
+  double get advance =>
+      double.tryParse(advanceController.text) ?? 0;
 
-  double get balance => subtotal - discount - advance;
+  double get balance =>
+      subtotal - discount - advance;
 
   @override
   void initState() {
     super.initState();
+
     orderId = IdGenerator.generateOrderId();
+
     orderDate = DateTime.now();
-    deliveryDate = DateTime.now().add(const Duration(days: 7));
+
+    deliveryDate =
+        DateTime.now().add(const Duration(days: 7));
+
     loadDesigns();
+
     loadExistingOrder();
   }
 
   void loadDesigns() {
     final box = DatabaseService.getDesignBox();
+
     allDesigns
       ..clear()
       ..addAll(
-        box.values.whereType<Map>().map((design) {
-          return Map<String, dynamic>.from(design);
-        }),
+        box.values.whereType<Map>().map(
+          (design) {
+            return Map<String, dynamic>.from(design);
+          },
+        ),
       );
   }
 
   void loadExistingOrder() {
     final rawOrder = widget.order;
+
     if (rawOrder == null) {
       return;
     }
 
     final order = OrderModel.fromMap(rawOrder);
+
     orderId = order.orderId;
-    customerNameController.text = order.customerName;
-    mobileController.text = order.mobile;
-    addressController.text = order.address;
-    discountController.text = order.discount.toStringAsFixed(0);
-    advanceController.text = order.advance.toStringAsFixed(0);
+
+    customerNameController.text =
+        order.customerName;
+
+    mobileController.text =
+        order.mobile;
+
+    addressController.text =
+        order.address;
+
+    discountController.text =
+        order.discount.toStringAsFixed(0);
+
+    advanceController.text =
+        order.advance.toStringAsFixed(0);
+
     orderDate = order.orderDate;
+
     deliveryDate = order.deliveryDate;
-    status = statuses.contains(order.status) ? order.status : "Pending";
+
+    status = statuses.contains(order.status)
+        ? order.status
+        : "Pending";
+
     selectedDesigns
       ..clear()
       ..addAll(
-        order.designs.map((design) {
-          return {
-            "name": design.name,
-            "path": design.path,
-            "price": design.price,
-            "quantity": design.quantity,
-          };
-        }),
+        order.designs.map(
+          (design) {
+            return {
+              "name": design.name,
+              "path": design.path,
+              "price": design.price,
+              "quantity": design.quantity,
+            };
+          },
+        ),
       );
   }
 
@@ -333,6 +395,15 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
 
     await DatabaseService.getOrderBox().put(orderId, order.toMap());
+    await DatabaseService.getCustomerBox().put(
+  mobileController.text.trim(),
+  {
+    "customerId": mobileController.text.trim(),
+    "name": customerNameController.text.trim(),
+    "mobile": mobileController.text.trim(),
+    "address": addressController.text.trim(),
+  },
+);
 
     if (!mounted) {
       return;
@@ -537,6 +608,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 TextField(
                   controller: mobileController,
                   keyboardType: TextInputType.phone,
+                    onChanged: loadCustomerByMobile,
                   decoration: fieldDecoration("Mobile Number", Icons.phone),
                 ),
                 const SizedBox(height: 12),

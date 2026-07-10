@@ -1,267 +1,188 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-
-import '../services/database_service.dart';
-import 'design_list_screen.dart';
-import 'favorite_designs_screen.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 class DesignGalleryScreen extends StatefulWidget {
-  const DesignGalleryScreen({super.key});
+  const DesignGalleryScreen({Key? key}) : super(key: key);
 
   @override
-  State<DesignGalleryScreen> createState() =>
-      _DesignGalleryScreenState();
+  State<DesignGalleryScreen> createState() => _DesignGalleryScreenState();
 }
 
-class _DesignGalleryScreenState
-    extends State<DesignGalleryScreen> {
+class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
+  late Box designBox;
+  String selectedCategory = 'All';
 
-  final ImagePicker picker = ImagePicker();
-
-  File? selectedImage;
-
-  String selectedCategory = "Sarees";
-
-  List<String> designImages = [];
-
-  final TextEditingController designNameController =
-    TextEditingController();
-
-final TextEditingController designPriceController =
-    TextEditingController();
-
-  final List<Map<String, dynamic>> categories = const [
-    {
-      "title": "Sarees",
-      "icon": Icons.checkroom,
-    },
-    {
-      "title": "Suits",
-      "icon": Icons.shopping_bag,
-    },
-    {
-      "title": "Lehengas",
-      "icon": Icons.style,
-    },
-    {
-      "title": "Neck Designs",
-      "icon": Icons.auto_awesome,
-    },
-    {
-      "title": "Collar Designs",
-      "icon": Icons.design_services,
-    },
-    {
-      "title": "Pant Designs",
-      "icon": Icons.straighten,
-    },
-    {
-      "title": "Sleeves",
-      "icon": Icons.face_retouching_natural,
-    },
-    {
-      "title": "New Collection",
-      "icon": Icons.collections,
-    },
-  ];
+  // Categories list aapke requirements ke hisaab se
+  final List<String> categories = ['All', 'Shirt', 'Pant', 'Suit', 'Blouse', 'Lehenga', 'Saree'];
 
   @override
   void initState() {
     super.initState();
-    loadImages();
+    // Hive se designs box ko target karna (dynamic handle kiya hai error se bachne ke liye)
+    designBox = Hive.box('designs'); 
   }
 
-  void loadImages() {
-    final box = DatabaseService.getDesignBox();
-
-    designImages.clear();
-
-    for (dynamic item in box.values) {
-      if (item is Map) {
-        designImages.add(
-          item["path"].toString(),
-        );
-      }
-    }
-
-    setState(() {});
-  }
-
-  Future<void> pickImage() async {
-    final XFile? image =
-        await picker.pickImage(
-      source: ImageSource.gallery,
-    );
-
-    if (image == null) return;
-
-    final box =
-        DatabaseService.getDesignBox();
-
-   await box.add({
-  "category": selectedCategory,
-  "path": image.path,
-  "name": designNameController.text,
-  "price": designPriceController.text,
-  "favorite": false,
-});
-
-designNameController.clear();
-designPriceController.clear();
-
-    selectedImage = File(image.path);
-
-    loadImages();
-  }
-
-    @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Design Gallery"),
-        backgroundColor: Colors.pink,
+        title: const Text('Design Gallery'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
-          const SizedBox(height: 10),
-
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: DropdownButtonFormField<String>(
-              value: selectedCategory,
-              decoration: const InputDecoration(
-                labelText: "Select Category",
-                border: OutlineInputBorder(),
-              ),
-              items: categories.map((item) {
-                return DropdownMenuItem<String>(
-                  value: item["title"] as String,
-                  child: Text(item["title"] as String),
+          // 1. Category Filter List
+          Container(
+            height: 60,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final category = categories[index];
+                final isSelected = selectedCategory == category;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: FilterChip(
+                    label: Text(category),
+                    selected: isSelected,
+                    selectedColor: Colors.deepPurple.withOpacity(0.2),
+                    checkmarkColor: Colors.deepPurple,
+                    onSelected: (bool value) {
+                      setState(() {
+                        selectedCategory = category;
+                      });
+                    },
+                  ),
                 );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  selectedCategory = value!;
-                });
               },
             ),
           ),
 
-          Padding(
-  padding: const EdgeInsets.symmetric(horizontal: 12),
-  child: TextField(
-    controller: designNameController,
-    decoration: const InputDecoration(
-      labelText: "Design Name",
-      border: OutlineInputBorder(),
-    ),
-  ),
-),
+          // 2. Grid View for Designs
+          Expanded(
+            child: ValueListenableBuilder(
+              valueListenable: designBox.listenable(),
+              builder: (context, Box box, _) {
+                final allDesigns = box.values.toList();
+                
+                // Category filter logic (safe checking use kiya hai)
+                final filteredDesigns = selectedCategory == 'All'
+                    ? allDesigns
+                    : allDesigns.where((design) {
+                        try {
+                          return design.category == selectedCategory;
+                        } catch (e) {
+                          return false;
+                        }
+                      }).toList();
 
-const SizedBox(height: 10),
-
-Padding(
-  padding: const EdgeInsets.symmetric(horizontal: 12),
-  child: TextField(
-    controller: designPriceController,
-    keyboardType: TextInputType.number,
-    decoration: const InputDecoration(
-      labelText: "Price",
-      border: OutlineInputBorder(),
-      prefixText: "₹ ",
-    ),
-  ),
-),
-
-const SizedBox(height: 10),
-
-ElevatedButton.icon(
-  icon: const Icon(Icons.favorite, color: Colors.red),
-  label: const Text("Favorite Designs"),
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>  FavoriteDesignsScreen(),
-      ),
-    );
-  },
-),
-
-          ElevatedButton.icon(
-            onPressed: pickImage,
-            icon: const Icon(Icons.upload),
-            label: const Text("Upload Design"),
-          ),
-
-          const SizedBox(height: 10),
-
-          if (designImages.isNotEmpty)
-            SizedBox(
-              height: 180,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: designImages.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Image.file(
-                      File(designImages[index]),
-                      width: 150,
-                      fit: BoxFit.cover,
+                if (filteredDesigns.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'No designs found in this category.',
+                      style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
                   );
-                },
-              ),
-            ),
+                }
 
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: categories.length,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemBuilder: (context, index) {
-                                return Card(
-                  elevation: 5,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DesignListScreen(
-                            category: categories[index]["title"] as String,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          categories[index]["icon"] as IconData,
-                          size: 55,
-                          color: Colors.pink,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          categories[index]["title"] as String,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 17,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+                return GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2, 
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.75,
                   ),
+                  itemCount: filteredDesigns.length,
+                  itemBuilder: (context, index) {
+                    final design = filteredDesigns[index];
+
+                    // Safely variables read karna bina model import ke
+                    String? name;
+                    double? price;
+                    String? imagePath;
+                    bool? isFavorite;
+
+                    try {
+                      name = design.name;
+                      price = double.tryParse(design.price.toString());
+                      imagePath = design.imagePath;
+                      isFavorite = design.isFavorite;
+                    } catch (e) {
+                      // Agar check fail ho toh fallback handles
+                    }
+
+                    return Card(
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Design ki Image handles mobile storage path
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: const BoxDecoration(
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                                color: Colors.grey,
+                              ),
+                              child: imagePath != null && imagePath.isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                                      child: Image.file(
+                                        File(imagePath),
+                                        fit: BoxFit.cover, // Yeh error fixed!
+                                        errorBuilder: (context, error, stackTrace) {
+                                          return const Center(
+                                            child: Icon(Icons.broken_image, size: 40, color: Colors.grey),
+                                          );
+                                        },
+                                      ),
+                                    )
+                                  : const Center(
+                                      child: Icon(Icons.image, size: 40, color: Colors.grey),
+                                    ),
+                            ),
+                          ),
+                          // Details (Name and Price)
+                          Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name ?? 'No Name',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      '₹${price ?? 0}',
+                                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+                                    ),
+                                    Icon(
+                                      isFavorite == true ? Icons.favorite : Icons.favorite_border,
+                                      color: isFavorite == true ? Colors.red : Colors.grey,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
             ),

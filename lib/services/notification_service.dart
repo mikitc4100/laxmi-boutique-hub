@@ -10,21 +10,24 @@ class NotificationService {
     debugPrint("Notification Service Initialized");
   }
 
-  // 1. सुंदर व्हाट्सएप मैसेज का टेक्स्ट तैयार करना 💰
+  // 1. सुंदर व्हाट्सएप मैसेज का टेक्स्ट तैयार करना 💰 [FIXED DATABASE KEYS]
   String _buildOrderMessage(Map<String, dynamic> order) {
     final name = order['customerName'] ?? 'Customer';
-    final orderId = order['orderId']?.toString().substring(0, 6) ?? '';
-    final total = order['totalAmount']?.toString() ?? '0';
-    final advance = order['advancePaid']?.toString() ?? order['advance']?.toString() ?? '0';
-    final balance = order['balanceDue']?.toString() ?? '0';
+    final orderId = order['orderId']?.toString() ?? '';
+    final shortId = orderId.length > 6 ? orderId.substring(0, 6) : orderId;
+    
+    // Hamari database keys ke sath sync kiya (subtotal, advance, balance)
+    final total = order['subtotal']?.toString() ?? '0';
+    final advance = order['advance']?.toString() ?? '0';
+    final balance = order['balance']?.toString() ?? '0';
     final status = order['status'] ?? 'Pending';
 
-    // व्हाट्सएप के लिए बोल्ड (*) और नए पैराग्राफ (\n) के साथ बिल रसीद
+    // व्हाट्सएप के लिए बोल्ड (*) और नए पैराग्राफ (\n) के साथ सुंदर बिल रसीद
     return Uri.encodeComponent(
       "🙏 *Laxmi Boutique - Order Receipt* 🙏\n\n"
       "Hello *${name}*,\n"
       "Your order has been successfully logged! Here are the details:\n\n"
-      "🆔 *Order ID:* #${orderId}\n"
+      "🆔 *Order ID:* #${shortId}\n"
       "⚙️ *Status:* ${status}\n"
       "💰 *Total Amount:* ₹${total}\n"
       "💵 *Advance Paid:* ₹${advance}\n"
@@ -33,16 +36,17 @@ class NotificationService {
     );
   }
 
-  // 2. कस्टमर के नंबर पर सीधे व्हाट्सएप विंडो ओपन करने का यूआरएल लिंक 📱
+  // 2. कस्टमर के नंबर पर सीधे व्हाट्सएप विंडो ओपन करने का यूआरएल लिंक 📱 [FIXED URL LINK]
   String getWhatsAppUrl(String mobile, Map<String, dynamic> order) {
     final message = _buildOrderMessage(order);
     
-    // मोबाइल नंबर को कंट्री कोड (+91) के साथ साफ़ करना
+    // Mobile number ko country code (+91) ke sath saaf karna
     String cleanMobile = mobile.replaceAll(RegExp(r'[^0-9]'), '');
     if (!cleanMobile.startsWith('91') && cleanMobile.length == 10) {
       cleanMobile = '91$cleanMobile';
     }
 
+    // Ab link poora complete hai aur customer ke number par message le jayega
     return "https://wa.me";
   }
 

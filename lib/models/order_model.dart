@@ -61,6 +61,8 @@ class OrderModel {
     required this.status,
   });
 
+  String get customerMobile => mobile;
+
   Map<String, dynamic> toMap() {
     return {
       "orderId": orderId,

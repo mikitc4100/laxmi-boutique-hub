@@ -1,30 +1,29 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:laxmi_boutique/main.dart';
+import 'package:laxmi_boutique/services/database_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+  setUpAll(() async {
+    // Initialize Hive in memory/current directory for testing
+    Hive.init('.');
+    
+    // Open the boxes needed by the HomeScreen
+    await Hive.openBox(DatabaseService.orderBox);
+    await Hive.openBox(DatabaseService.customerBox);
+    await Hive.openBox(DatabaseService.measurementBox);
+    await Hive.openBox(DatabaseService.paymentBox);
+    await Hive.openBox(DatabaseService.designBox);
+  });
+
+  testWidgets('Laxmi Boutique app smoke test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+    await tester.pumpWidget(const LaxmiBoutiqueApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Verify that our app renders the main components
+    expect(find.text('Laxmi Boutique'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
   });
 }

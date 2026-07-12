@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/database_service.dart';
 import '../widgets/category_card.dart';
 import '../widgets/dashboard_card.dart';
+import 'customer_directory_screen.dart'; 
 import 'design_gallery_screen.dart';
 import 'new_order_screen.dart';
 import 'order_list_screen.dart';
@@ -22,6 +23,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int readyOrders = 0;
   int deliveredOrders = 0;
   int totalDesigns = 0;
+
+  // Premium Luxury Color Palette 🖤 ⚜️
+  static const Color goldColor = Color(0xFFD4AF37); // Metallic Royal Gold
+  static const Color darkBg = Color(0xFF121212);    // Premium Deep Black
+  static const Color cardBg = Color(0xFF1E1E1E);    // Charcoal Black for Cards
 
   @override
   void initState() {
@@ -85,24 +91,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
     loadDashboard();
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F7),
+      backgroundColor: darkBg, // Full screen deep black
       appBar: AppBar(
-        backgroundColor: Colors.pink,
+        backgroundColor: cardBg,
+        elevation: 2,
+        shadowColor: goldColor.withOpacity(0.2),
         centerTitle: true,
         title: const Text(
           "Laxmi Boutique",
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, color: goldColor, letterSpacing: 1.2),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.pink,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_shopping_cart),
-        label: const Text("New Order"),
+        backgroundColor: goldColor,
+        foregroundColor: Colors.black,
+        icon: const Icon(Icons.add_shopping_cart, fontWeight: FontWeight.bold),
+        label: const Text("New Order", style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: openNewOrder,
       ),
       body: SingleChildScrollView(
@@ -110,49 +117,58 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Welcome Banner Card
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.pink.shade100,
+                color: cardBg,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: goldColor.withOpacity(0.3), width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: goldColor.withOpacity(0.05), blurRadius: 10, spreadRadius: 2)
+                ],
               ),
               child: const Column(
                 children: [
                   Icon(
                     Icons.shopping_bag,
-                    size: 70,
-                    color: Colors.pink,
+                    size: 65,
+                    color: goldColor,
                   ),
-                  SizedBox(height: 10),
+                  SizedBox(height: 12),
                   Text(
                     "Welcome to Laxmi Boutique",
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
                   SizedBox(height: 5),
-                  Text("Boutique Management App"),
+                  Text(
+                    "Premium Boutique Suite",
+                    style: TextStyle(color: goldColor, fontSize: 13, letterSpacing: 0.5),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 20),
+            
+            // DESIGN GALLERY BUTTON
             SizedBox(
               width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepPurple,
-                  foregroundColor: Colors.white,
+              height: 50,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: goldColor,
+                  side: const BorderSide(color: goldColor, width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const Icon(Icons.photo_library),
                 label: const Text(
                   "DESIGN GALLERY",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
                 ),
                 onPressed: () {
                   Navigator.push(
@@ -160,67 +176,104 @@ class _HomeScreenState extends State<HomeScreen> {
                     MaterialPageRoute(
                       builder: (context) => DesignGalleryScreen(),
                     ),
-                  );
+                  ).then((_) => loadDashboard());
                 },
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            
+            // CUSTOMER DIRECTORY BUTTON
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: goldColor,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.contact_phone_rounded),
+                label: const Text(
+                  "CUSTOMER DIRECTORY",
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CustomerDirectoryScreen(),
+                    ),
+                  ).then((_) => loadDashboard());
+                },
+              ),
+            ),
+            
+            const SizedBox(height: 28),
             const Text(
-              "Dashboard",
+              "Dashboard Overview",
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
             const SizedBox(height: 15),
+            
+            // Grid Cards Panel
             GridView.count(
               crossAxisCount: 2,
-              childAspectRatio: 0.75,
+              childAspectRatio: 0.8,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               children: [
-               DashboardCard(
-  icon: Icons.image,
-  title: "Designs",
-  value: "$totalDesigns",
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const DesignGalleryScreen(),
-      ),
-    ).then((_) {
-      loadDashboard();
-    });
-  },
-),
+                DashboardCard(
+                  icon: Icons.image,
+                  title: "Total Designs",
+                  value: "$totalDesigns",
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DesignGalleryScreen(),
+                      ),
+                    ).then((_) => loadDashboard());
+                  },
+                ),
                 DashboardCard(
                   icon: Icons.people,
                   title: "Customers",
                   value: "$totalCustomers",
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CustomerDirectoryScreen(),
+                      ),
+                    ).then((_) => loadDashboard());
+                  },
                 ),
                 DashboardCard(
                   icon: Icons.shopping_cart,
-                  title: "Orders",
+                  title: "All Orders",
                   value: "$totalOrders",
                   onTap: () => openOrders(),
                 ),
                 DashboardCard(
                   icon: Icons.currency_rupee,
-                  title: "Balance",
-                  value: "\u20B9${totalBalance.toStringAsFixed(0)}",
+                  title: "Total Balance",
+                  value: "₹${totalBalance.toStringAsFixed(0)}",
                 ),
                 DashboardCard(
                   icon: Icons.pending_actions,
-                  title: "Pending",
+                  title: "Pending Work",
                   value: "$pendingOrders",
                   onTap: () => openOrders(status: "Pending"),
                 ),
                 DashboardCard(
                   icon: Icons.inventory,
-                  title: "Ready",
+                  title: "Ready Orders",
                   value: "$readyOrders",
                   onTap: () => openOrders(status: "Ready"),
                 ),
@@ -232,38 +285,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 28),
             const Text(
               "Design Categories",
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             const CategoryCard(icon: Icons.checkroom, title: "Sarees"),
             const CategoryCard(icon: Icons.shopping_bag, title: "Suits"),
             const CategoryCard(icon: Icons.style, title: "Lehengas"),
-            const CategoryCard(
-              icon: Icons.auto_awesome,
-              title: "Neck Designs",
-            ),
-            const CategoryCard(
-              icon: Icons.design_services,
-              title: "Collar Designs",
-            ),
-            const CategoryCard(
-              icon: Icons.straighten,
-              title: "Pant Designs",
-            ),
-            const CategoryCard(
-              icon: Icons.face_retouching_natural,
-              title: "Sleeves",
-            ),
-            const CategoryCard(
-              icon: Icons.collections,
-              title: "New Collection",
-            ),
+            const CategoryCard(icon: Icons.auto_awesome, title: "Neck Designs"),
+            const CategoryCard(icon: Icons.design_services, title: "Collar Designs"),
+            const CategoryCard(icon: Icons.straighten, title: "Pant Designs"),
+            const CategoryCard(icon: Icons.face_retouching_natural, title: "Sleeves"),
+            const CategoryCard(icon: Icons.collections, title: "New Collection"),
             const SizedBox(height: 90),
           ],
         ),

@@ -119,5 +119,60 @@ class DatabaseService {
   static Future<void> deleteDesign(String id) async {
     await getDesignBox().delete(id);
   }
+    // 1. सभी ग्राहकों (Unique Customers) की लिस्ट और उनकी समरी निकालना
+  static List<Map<String, dynamic>> getAllUniqueCustomers() {
+    final orderBox = getOrderBox();
+    final Map<String, Map<String, dynamic>> customerMap = {};
+
+    for (var rawOrder in orderBox.values) {
+      if (rawOrder is Map) {
+        final mobile = rawOrder['mobile']?.toString().trim() ?? '';
+        final name = rawOrder['customerName']?.toString() ?? '';
+        final address = rawOrder['address']?.toString() ?? '';
+        final balance = double.tryParse(rawOrder['balanceDue']?.toString() ?? '0') ?? 0.0;
+
+        if (mobile.isNotEmpty) {
+          if (!customerMap.containsKey(mobile)) {
+            customerMap[mobile] = {
+              'name': name,
+              'mobile': mobile,
+              'address': address,
+              'totalOrders': 1,
+              'pendingBalance': balance,
+            };
+          } else {
+            customerMap[mobile]!['totalOrders'] = (customerMap[mobile]!['totalOrders'] as int) + 1;
+            customerMap[mobile]!['pendingBalance'] = (customerMap[mobile]!['pendingBalance'] as double) + balance;
+          }
+        }
+      }
+    }
+    return customerMap.values.toList();
+  }
+
+  // 2. किसी एक विशिष्ट कस्टमर की पूरी ऑर्डर हिस्ट्री (All Orders) निकालना
+  static List<Map<String, dynamic>> getOrdersByCustomer(String customerMobile) {
+    final orderBox = getOrderBox();
+    final List<Map<String, dynamic>> customerOrders = [];
+
+    for (var rawOrder in orderBox.values) {
+      if (rawOrder is Map) {
+        final mobile = rawOrder['mobile']?.toString().trim() ?? '';
+        if (mobile == customerMobile.trim()) {
+          customerOrders.add(Map<String, dynamic>.from(rawOrder));
+        }
+      }
+    }
+    
+    // नए ऑर्डर्स को सबसे ऊपर दिखाने के लिए सॉर्ट करना
+    customerOrders.sort((a, b) {
+      final dateA = DateTime.tryParse(a['orderDate']?.toString() ?? '') ?? DateTime.now();
+      final dateB = DateTime.tryParse(b['orderDate']?.toString() ?? '') ?? DateTime.now();
+      return dateB.compareTo(dateA);
+    });
+
+    return customerOrders;
+  }
+
  
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-
 import '../models/order_model.dart';
 import '../services/database_service.dart';
 import 'new_order_screen.dart';
 import 'order_detail_screen.dart';
+import 'measurement_screen.dart'; // Connected to our new screen
 
 class OrderListScreen extends StatefulWidget {
   final String? status;
@@ -67,8 +67,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
         ..clear()
         ..addAll(
           orders.where((order) {
-            final name =
-                order["customerName"]?.toString().toLowerCase() ?? "";
+            final name = order["customerName"]?.toString().toLowerCase() ?? "";
             final mobile = order["mobile"]?.toString().toLowerCase() ?? "";
 
             return name.contains(query) || mobile.contains(query);
@@ -87,8 +86,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     if (date == null) {
       return "-";
     }
-    return "${date.day.toString().padLeft(2, "0")}/"
-        "${date.month.toString().padLeft(2, "0")}/${date.year}";
+    return "${date.day.toString().padLeft(2, "0")}/${date.month.toString().padLeft(2, "0")}/${date.year}";
   }
 
   Future<void> openNewOrder() async {
@@ -168,7 +166,6 @@ class _OrderListScreenState extends State<OrderListScreen> {
         return Colors.orange;
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final title = widget.status == null ? "Orders" : "${widget.status} Orders";
@@ -226,53 +223,78 @@ class _OrderListScreenState extends State<OrderListScreen> {
                       return Card(
                         elevation: 2,
                         margin: const EdgeInsets.only(bottom: 12),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(12),
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.pink.shade50,
-                            child: const Icon(
-                              Icons.receipt_long,
-                              color: Colors.pink,
-                            ),
-                          ),
-                          title: Text(
-                            model.customerName.isEmpty
-                                ? "No Name"
-                                : model.customerName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Column(
+                        child: InkWell(
+                          onTap: () => openDetails(order),
+                          onLongPress: () => deleteOrder(order),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text("Mobile: ${model.mobile}"),
-                                Text(
-                                  "Delivery: ${formatDate(model.deliveryDate.toIso8601String())}",
-                                ),
-                                Text("Balance: ${formatMoney(model.balance)}"),
-                                const SizedBox(height: 6),
-                                Chip(
-                                  label: Text(model.status),
-                                  labelStyle: const TextStyle(
-                                    color: Colors.white,
+                                CircleAvatar(
+                                  backgroundColor: Colors.pink.shade50,
+                                  child: const Icon(
+                                    Icons.receipt_long,
+                                    color: Colors.pink,
                                   ),
-                                  backgroundColor: statusColor(model.status),
-                                  visualDensity: VisualDensity.compact,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        model.customerName.isEmpty ? "No Name" : model.customerName,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text("Mobile: ${model.mobile}"),
+                                      Text("Delivery: ${formatDate(model.deliveryDate.toIso8601String())}"),
+                                      Text("Balance: ${formatMoney(model.balance)}"),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Chip(
+                                            label: Text(model.status),
+                                            labelStyle: const TextStyle(color: Colors.white, fontSize: 12),
+                                            backgroundColor: statusColor(model.status),
+                                            visualDensity: VisualDensity.compact,
+                                          ),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.pink.shade700,
+                                              foregroundColor: Colors.white,
+                                              visualDensity: VisualDensity.compact,
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            ),
+                                            icon: const Icon(Icons.straighten, size: 14),
+                                            label: const Text("Measurement", style: TextStyle(fontSize: 12)),
+                                            onPressed: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (context) => MeasurementScreen(
+                                                    orderId: model.orderId,
+                                                    customerMobile: model.mobile,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
-                            onPressed: () => deleteOrder(order),
-                          ),
-                          onTap: () => openDetails(order),
                         ),
                       );
                     },

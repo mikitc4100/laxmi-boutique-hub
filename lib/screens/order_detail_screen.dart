@@ -27,6 +27,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late Map<String, dynamic> orderMap;
 
   // Premium Luxury Color Palette 🖤 ⚜️
+  final List<String> statuses = ["Pending", "Ready", "Delivered", "In Progress"];
   static const Color goldColor = Color(0xFFD4AF37);
   static const Color darkBg = Color(0xFF121212);
   static const Color cardBg = Color(0xFF1E1E1E);
@@ -306,13 +307,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
         backgroundColor: cardBg,
-        title: Text("Order #${order.orderId.substring(0, 6)}", style: const TextStyle(color: goldColor, fontWeight: FontWeight.bold)),
+        title: Text("Order #${order.orderId.substring(0, order.orderId.length > 6 ? 6 : order.orderId.length)}", style: const TextStyle(color: goldColor, fontWeight: FontWeight.bold)),
         iconTheme: const IconThemeData(color: goldColor),
         actions: [
           IconButton(icon: const Icon(Icons.edit, color: goldColor), onPressed: editOrder),
@@ -327,24 +329,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               title: "Customer Details",
               children: [
                 buildInfoTile("Name", order.customerName, Icons.person),
-                buildInfoTile("Mobile", order.customerMobile, Icons.phone),
+                buildInfoTile("Mobile", order.mobile, Icons.phone),
                 buildInfoTile("Order Date", formatDate(order.orderDate), Icons.calendar_today),
                 buildInfoTile("Delivery Date", formatDate(order.deliveryDate), Icons.local_shipping),
               ],
             ),
 
-            buildMeasurementSection(context, order.orderId, order.customerMobile),
+            buildMeasurementSection(context, order.orderId, order.mobile),
 
             buildSection(
               title: "Items Details",
               children: order.designs.map((d) => buildDesignItem(d)).toList(),
             ),
 
-                        // 3. Payment Info Section [FIXED VARIABLES]
             buildSection(
               title: "Payment Info",
               children: [
-                buildPaymentRow("Total Amount", formatMoney(order.subtotal)), // [FIXED]: order.subtotal किया
+                buildPaymentRow("Total Amount", formatMoney(order.subtotal)),
                 buildPaymentRow("Advance Paid", formatMoney(order.advance)),
                 const Divider(color: goldColor, thickness: 0.3),
                 buildPaymentRow(
@@ -355,8 +356,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ],
             ),
 
-
-            // 🟢 WhatsApp Receipt Button (Premium Styled) 📲
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -379,17 +378,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 DropdownButtonFormField<String>(
                   dropdownColor: cardBg,
                   style: const TextStyle(color: Colors.white),
-                  value: order.status,
+                 value: ["Pending", "Ready", "Delivered", "In Progress"].contains(order.status) ? order.status : "Pending",
                   decoration: InputDecoration(
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: goldColor.withOpacity(0.3))),
                     focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: goldColor)),
                   ),
                   items: const [
                     DropdownMenuItem(value: "Pending", child: Text("Pending")),
-                    DropdownMenuItem(value: "In Progress", child: Text("In Progress")),
-                    DropdownMenuItem(value: "Completed", child: Text("Completed")),
+                    DropdownMenuItem(value: "Ready", child: Text("Ready")),
                     DropdownMenuItem(value: "Delivered", child: Text("Delivered")),
-                                    ],
+                  ],
                   onChanged: (val) {
                     if (val != null) updateStatus(val);
                   },

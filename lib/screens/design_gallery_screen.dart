@@ -1,193 +1,204 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import '../services/database_service.dart';
 
 class DesignGalleryScreen extends StatefulWidget {
   const DesignGalleryScreen({Key? key}) : super(key: key);
 
   @override
-  State<DesignGalleryScreen> createState() => _DesignGalleryScreenState();
+  _DesignGalleryScreenState createState() => _DesignGalleryScreenState();
 }
 
 class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
-  late Box designBox;
-  String selectedCategory = 'All';
+  late Box _designBox;
+  bool _isLoading = true;
+  final ImagePicker _picker = ImagePicker();
 
-  // Categories list aapke requirements ke hisaab se
-  final List<String> categories = ['All', 'Shirt', 'Pant', 'Suit', 'Blouse', 'Lehenga', 'Saree'];
+  static const Color goldColor = Color(0xFFD4AF37);
+  static const Color darkBg = Color(0xFF121212);
+  static const Color cardBg = Color(0xFF1E1E1E);
 
   @override
   void initState() {
     super.initState();
-    // Hive se designs box ko target karna (dynamic handle kiya hai error se bachne ke liye)
-    designBox = Hive.box('designs'); 
+    _initHive();
   }
 
+  Future<void> _initHive() async {
+    _designBox = DatabaseService.getDesignBox();
+    setState(() => _isLoading = false);
+  }
+
+  Future<void> _addDesign(XFile image, String name, String price) async {
+    final id = 'DSN${DateTime.now().millisecondsSinceEpoch}';
+    final newDesign = {
+      'id': id,
+      'name': name,
+      'path': image.path,
+      'price': double.tryParse(price) ?? 0.0,
+    };
+    await _designBox.put(id, newDesign);
+    setState(() {});
+  }
+
+  void _showAddDesignDialog() {
+    final nameController = TextEditingController();
+    final priceController = TextEditingController();
+    XFile? selectedImage;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: cardBg,
+          title: const Text('Upload New Design', style: TextStyle(color: goldColor, fontWeight: FontWeight.bold)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  onTap: () async {
+                    final img = await _picker.pickImage(source: ImageSource.gallery);
+                    if (img != null) {
+                      setDialogState(() => selectedImage = img);
+                    }
+                  },
+                  child: Container(
+                    height: 120,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: darkBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: goldColor.withOpacity(0.3)),
+                    ),
+                    child: selectedImage != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.file(File(selectedImage!.path), fit: BoxFit.cover),
+                          )
+                        : const Icon(Icons.add_a_photo, color: goldColor, size: 40),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Design Name', labelStyle: TextStyle(color: Colors.grey)),
+                ),
+                TextField(
+                  controller: priceController,
+                  style: const TextStyle(color: Colors.white),
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Standard Stitching Rate (₹)', labelStyle: TextStyle(color: Colors.grey)),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: goldColor, foregroundColor: Colors.black),
+              onPressed: () {
+                if (nameController.text.isEmpty || selectedImage == null) return;
+                _addDesign(selectedImage!, nameController.text, priceController.text);
+                Navigator.pop(context);
+              },
+              child: const Text('Save Design'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(backgroundColor: darkBg, body: Center(child: CircularProgressIndicator(color: goldColor)));
+    }
+
+    final designs = _designBox.values.toList();
+
     return Scaffold(
+      backgroundColor: darkBg,
       appBar: AppBar(
-        title: const Text('Design Gallery'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        title: const Text('Premium Design Gallery', style: TextStyle(color: goldColor, fontWeight: FontWeight.bold)),
+        backgroundColor: cardBg,
+        iconTheme: const IconThemeData(color: goldColor),
+        elevation: 0,
       ),
-      body: Column(
-        children: [
-          // 1. Category Filter List
-          Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: categories.length,
+      body: designs.isEmpty
+          ? const Center(child: Text('No designs uploaded yet!', style: TextStyle(color: Colors.white70, fontSize: 16)))
+          : GridView.builder(
+              padding: const EdgeInsets.all(14),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.8,
+              ),
+              itemCount: designs.length,
               itemBuilder: (context, index) {
-                final category = categories[index];
-                final isSelected = selectedCategory == category;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: FilterChip(
-                    label: Text(category),
-                    selected: isSelected,
-                    selectedColor: Colors.deepPurple.withOpacity(0.2),
-                    checkmarkColor: Colors.deepPurple,
-                    onSelected: (bool value) {
-                      setState(() {
-                        selectedCategory = category;
-                      });
-                    },
+                final design = Map<String, dynamic>.from(designs[index]);
+                final file = File(design['path'] ?? '');
+
+                return Card(
+                  color: cardBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: goldColor.withOpacity(0.2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: darkBg,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                          ),
+                          child: file.existsSync()
+                              ? ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                                  child: Image.file(file, fit: BoxFit.cover),
+                                )
+                              : const Icon(Icons.image, color: Colors.grey, size: 40),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              design['name'] ?? 'Custom Design',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '₹ ${design['price'] ?? 0}',
+                              style: const TextStyle(color: goldColor, fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
             ),
-          ),
-
-          // 2. Grid View for Designs
-          Expanded(
-            child: ValueListenableBuilder(
-              valueListenable: designBox.listenable(),
-              builder: (context, Box box, _) {
-                final allDesigns = box.values.toList();
-                
-                // Category filter logic (safe checking use kiya hai)
-                final filteredDesigns = selectedCategory == 'All'
-                    ? allDesigns
-                    : allDesigns.where((design) {
-                        try {
-                          return design.category == selectedCategory;
-                        } catch (e) {
-                          return false;
-                        }
-                      }).toList();
-
-                if (filteredDesigns.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'No designs found in this category.',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                    ),
-                  );
-                }
-
-                return GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2, 
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.75,
-                  ),
-                  itemCount: filteredDesigns.length,
-                  itemBuilder: (context, index) {
-                    final design = filteredDesigns[index];
-
-                    // Safely variables read karna bina model import ke
-                    String? name;
-                    double? price;
-                    String? imagePath;
-                    bool? isFavorite;
-
-                    try {
-                      name = design.name;
-                      price = double.tryParse(design.price.toString());
-                      imagePath = design.imagePath;
-                      isFavorite = design.isFavorite;
-                    } catch (e) {
-                      // Agar check fail ho toh fallback handles
-                    }
-
-                    return Card(
-                      elevation: 3,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Design ki Image handles mobile storage path
-                          Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              decoration: const BoxDecoration(
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-                                color: Colors.grey,
-                              ),
-                              child: imagePath != null && imagePath.isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                      child: Image.file(
-                                        File(imagePath),
-                                        fit: BoxFit.cover, // Yeh error fixed!
-                                        errorBuilder: (context, error, stackTrace) {
-                                          return const Center(
-                                            child: Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                                          );
-                                        },
-                                      ),
-                                    )
-                                  : const Center(
-                                      child: Icon(Icons.image, size: 40, color: Colors.grey),
-                                    ),
-                            ),
-                          ),
-                          // Details (Name and Price)
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name ?? 'No Name',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '₹${price ?? 0}',
-                                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                                    ),
-                                    Icon(
-                                      isFavorite == true ? Icons.favorite : Icons.favorite_border,
-                                      color: isFavorite == true ? Colors.red : Colors.grey,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: goldColor,
+        foregroundColor: Colors.black,
+        onPressed: _showAddDesignDialog,
+        child: const Icon(Icons.add_a_photo),
       ),
     );
   }

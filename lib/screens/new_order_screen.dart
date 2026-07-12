@@ -1,7 +1,5 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
-
 import '../models/order_model.dart';
 import '../services/database_service.dart';
 import '../utils/id_generator.dart';
@@ -21,7 +19,10 @@ class NewOrderScreen extends StatefulWidget {
 class _NewOrderScreenState extends State<NewOrderScreen> {
   final customerNameController = TextEditingController();
   final mobileController = TextEditingController();
-  
+  final addressController = TextEditingController();
+  final discountController = TextEditingController(text: "0");
+  final advanceController = TextEditingController(text: "0");
+
   void loadCustomerByMobile(String mobile) {
     if (mobile.length < 10) return;
 
@@ -41,10 +42,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     }
   }
 
-  final addressController = TextEditingController();
-  final discountController = TextEditingController(text: "0");
-  final advanceController = TextEditingController(text: "0");
-
   final List<Map<String, dynamic>> allDesigns = [];
   final List<Map<String, dynamic>> selectedDesigns = [];
   final List<String> statuses = [
@@ -56,7 +53,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   late String orderId;
   late DateTime orderDate;
   late DateTime deliveryDate;
-
   String status = "Pending";
 
   bool get isEditing => widget.order != null;
@@ -212,10 +208,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                           const Expanded(
                             child: Text(
                               "Select Designs",
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                             ),
                           ),
                           IconButton(
@@ -227,9 +220,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     ),
                     Expanded(
                       child: allDesigns.isEmpty
-                          ? const Center(
-                              child: Text("No designs found"),
-                            )
+                          ? const Center(child: Text("No designs found"))
                           : ListView.builder(
                               itemCount: allDesigns.length,
                               itemBuilder: (context, index) {
@@ -239,6 +230,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
                                 return CheckboxListTile(
                                   value: selected,
+                                  secondary: _DesignThumb(path: path),
+                                  title: Text(
+                                    design["name"]?.toString() ?? "",
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text("Base Price: \u20B9 ${design["price"] ?? 0}"),
                                   onChanged: (value) {
                                     setSheetState(() {
                                       if (value == true) {
@@ -249,13 +247,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                     });
                                     toggleDesign(design, value == true);
                                   },
-                                  secondary: _DesignThumb(path: path),
-                                  title: Text(
-                                    design["name"]?.toString() ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text("Base Price: \u20B9 ${design["price"] ?? 0}"),
                                 );
                               },
                             ),
@@ -270,7 +261,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     );
   }
 
-    Future<void> saveOrder() async {
+  Future<void> saveOrder() async {
     if (customerNameController.text.trim().isEmpty || mobileController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Name and Mobile are required!")),
@@ -288,8 +279,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       status: status,
       discount: discount,
       advance: advance,
-      subtotal: subtotal, // [FIXED]: subtotal वैरिएबल सिंक किया
-      balance: balance,   // [FIXED]: balance वैरिएबल सिंक किया
+      subtotal: subtotal,
+      balance: balance,
       designs: selectedDesigns.map((d) {
         return OrderDesignItem(
           name: d["name"]?.toString() ?? "",
@@ -306,12 +297,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       Navigator.pop(context, true);
     }
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? "Edit Order" : "New Order"),
+        backgroundColor: Colors.pink,
+        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -353,7 +345,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => pickDate(
                       initialDate: orderDate,
-                      onPicked: (date) => orderDate = date,
+                      onPicked: (date) => setState(() => orderDate = date),
                     ),
                     icon: const Icon(Icons.calendar_today),
                     label: Text("Order: ${formatDate(orderDate)}"),
@@ -364,7 +356,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => pickDate(
                       initialDate: deliveryDate,
-                      onPicked: (date) => deliveryDate = date,
+                      onPicked: (date) => setState(() => deliveryDate = date),
                     ),
                     icon: const Icon(Icons.local_shipping),
                     label: Text("Delivery: ${formatDate(deliveryDate)}"),
@@ -380,10 +372,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   "Selected Garments / Designs",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-                ElevatedButton.icon(
+                OutlinedButton.icon(
                   onPressed: showDesignPicker,
-                  icon: const Icon(Icons.add_photo_alternate),
+                  icon: const Icon(Icons.add_photo_alternate, size: 18),
                   label: const Text("Select"),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.pink),
                 ),
               ],
             ),
@@ -414,7 +407,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                               Row(
                                 children: [
                                   SizedBox(
-                                    width: 110,
+                                    width: 100,
                                     height: 40,
                                     child: TextFormField(
                                       initialValue: item["price"].toString(),
@@ -432,7 +425,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                       },
                                     ),
                                   ),
-                                  const SizedBox(width: 16),
+                                  const SizedBox(width: 12),
                                   Row(
                                     children: [
                                       IconButton(
@@ -458,20 +451,12 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                         },
                                       ),
                                     ],
-                                  )
+                                  ),
                                 ],
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () {
-                            setState(() {
-                              selectedDesigns.removeAt(index);
-                            });
-                          },
-                        )
                       ],
                     ),
                   ),
@@ -479,19 +464,16 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               },
             ),
             const Divider(height: 32),
-            const Text("Billing & Summary", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("Subtotal Amount:"),
-                Text("₹ ${subtotal.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold)),
-              ],
+            DropdownButtonFormField<String>(
+              value: status,
+              decoration: const InputDecoration(labelText: "Order Status", border: OutlineInputBorder()),
+              items: statuses.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+              onChanged: (val) => setState(() => status = val!),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             Row(
               children: [
-                const Expanded(child: Text("Discount Offered:")),
+                const Expanded(child: Text("Discount Allowed:")),
                 SizedBox(
                   width: 120,
                   height: 40,

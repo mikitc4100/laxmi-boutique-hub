@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart'; // [IMPORT] Camera use karne ke liye
 import '../models/order_model.dart';
 import '../services/database_service.dart';
 import '../utils/id_generator.dart';
@@ -22,6 +23,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final addressController = TextEditingController();
   final discountController = TextEditingController(text: "0");
   final advanceController = TextEditingController(text: "0");
+  final ImagePicker _clothPicker = ImagePicker();
+
+  // Cloth image path track karne ke liye naya variable 📸
+  String? _clothImagePath;
 
   void loadCustomerByMobile(String mobile) {
     if (mobile.length < 10) return;
@@ -44,11 +49,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   final List<Map<String, dynamic>> allDesigns = [];
   final List<Map<String, dynamic>> selectedDesigns = [];
-  final List<String> statuses = [
-    "Pending",
-    "Ready",
-    "Delivered",
-  ];
+  final List<String> statuses = ["Pending", "Ready", "Delivered"];
 
   late String orderId;
   late DateTime orderDate;
@@ -89,11 +90,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     allDesigns
       ..clear()
       ..addAll(
-        box.values.whereType<Map>().map(
-          (design) {
-            return Map<String, dynamic>.from(design);
-          },
-        ),
+        box.values.whereType<Map>().map((design) => Map<String, dynamic>.from(design)),
       );
   }
 
@@ -111,20 +108,21 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     orderDate = order.orderDate;
     deliveryDate = order.deliveryDate;
     status = statuses.contains(order.status) ? order.status : "Pending";
+    
+    // Existing cloth image load configuration
+    _clothImagePath = rawOrder['clothImagePath']?.toString();
 
     selectedDesigns
       ..clear()
       ..addAll(
-        order.designs.map(
-          (design) {
-            return {
-              "name": design.name,
-              "path": design.path,
-              "price": design.price,
-              "quantity": design.quantity,
-            };
-          },
-        ),
+        order.designs.map((design) {
+          return {
+            "name": design.name,
+            "path": design.path,
+            "price": design.price,
+            "quantity": design.quantity,
+          };
+        }),
       );
   }
 
@@ -157,8 +155,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   String formatDate(DateTime date) {
-    return "${date.day.toString().padLeft(2, "0")}/"
-        "${date.month.toString().padLeft(2, "0")}/${date.year}";
+    return "${date.day.toString().padLeft(2, "0")}/${date.month.toString().padLeft(2, "0")}/${date.year}";
   }
 
   void toggleDesign(Map<String, dynamic> design, bool selected) {
@@ -166,9 +163,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
     setState(() {
       if (selected) {
-        final alreadySelected = selectedDesigns.any((item) {
-          return item["path"]?.toString() == path;
-        });
+        final alreadySelected = selectedDesigns.any((item) => item["path"]?.toString() == path);
 
         if (!alreadySelected) {
           selectedDesigns.add({
@@ -179,16 +174,26 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
           });
         }
       } else {
-        selectedDesigns.removeWhere((item) {
-          return item["path"]?.toString() == path;
-        });
+        selectedDesigns.removeWhere((item) => item["path"]?.toString() == path);
       }
     });
   }
+  // Function: Camera ya Gallery se cloth ki live photo select karne ke liye 📸
+  Future<void> _pickClothImage(ImageSource source) async {
+    try {
+      final XFile? pickedFile = await _clothPicker.pickImage(source: source, imageQuality: 85);
+      if (pickedFile != null) {
+        setState(() {
+          _clothImagePath = pickedFile.path;
+        });
+      }
+    } catch (e) {
+      debugPrint("Camera selection cancelled or failed: $e");
+    }
+  }
+
   Future<void> showDesignPicker() async {
-    final temporarySelection = selectedDesigns.map((design) {
-      return design["path"]?.toString() ?? "";
-    }).toSet();
+    final temporarySelection = selectedDesigns.map((design) => design["path"]?.toString() ?? "").toSet();
 
     await showModalBottomSheet(
       context: context,
@@ -205,16 +210,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Expanded(
-                            child: Text(
-                              "Select Designs",
-                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.pop(context),
-                          ),
+                          const Expanded(child: Text("Select Designs", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+                          IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                         ],
                       ),
                     ),
@@ -231,11 +228,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                 return CheckboxListTile(
                                   value: selected,
                                   secondary: _DesignThumb(path: path),
-                                  title: Text(
-                                    design["name"]?.toString() ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  title: Text(design["name"]?.toString() ?? "", maxLines: 1, overflow: TextOverflow.ellipsis),
                                   subtitle: Text("Base Price: \u20B9 ${design["price"] ?? 0}"),
                                   onChanged: (value) {
                                     setSheetState(() {
@@ -263,35 +256,34 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   Future<void> saveOrder() async {
     if (customerNameController.text.trim().isEmpty || mobileController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Name and Mobile are required!")),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Name and Mobile are required!")));
       return;
     }
 
-    final newOrder = OrderModel(
-      orderId: orderId,
-      customerName: customerNameController.text.trim(),
-      mobile: mobileController.text.trim(),
-      address: addressController.text.trim(),
-      orderDate: orderDate,
-      deliveryDate: deliveryDate,
-      status: status,
-      discount: discount,
-      advance: advance,
-      subtotal: subtotal,
-      balance: balance,
-      designs: selectedDesigns.map((d) {
-        return OrderDesignItem(
-          name: d["name"]?.toString() ?? "",
-          path: d["path"]?.toString() ?? "",
-          price: double.tryParse(d["price"].toString()) ?? 0,
-          quantity: int.tryParse(d["quantity"].toString()) ?? 1,
-        );
+    final orderMapPayload = {
+      'orderId': orderId,
+      'customerName': customerNameController.text.trim(),
+      'mobile': mobileController.text.trim(),
+      'address': addressController.text.trim(),
+      'orderDate': orderDate.toIso8601String(),
+      'deliveryDate': deliveryDate.toIso8601String(),
+      'status': status,
+      'discount': discount,
+      'advance': advance,
+      'subtotal': subtotal,
+      'balance': balance,
+      'clothImagePath': _clothImagePath, // Save cloth image to Hive safely 📁
+      'designs': selectedDesigns.map((d) {
+        return {
+          'name': d["name"]?.toString() ?? "",
+          'path': d["path"]?.toString() ?? "",
+          'price': double.tryParse(d["price"].toString()) ?? 0,
+          'quantity': int.tryParse(d["quantity"].toString()) ?? 1,
+        };
       }).toList(),
-    );
+    };
 
-    await DatabaseService.getOrderBox().put(orderId, newOrder.toMap());
+    await DatabaseService.getOrderBox().put(orderId, orderMapPayload);
 
     if (mounted) {
       Navigator.pop(context, true);
@@ -310,43 +302,77 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 📸 PREMIUM LIVE CLOTH CAPTURE CONTAINER VIEW SETUP
+            const Text("Capture Customer Cloth Photo", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Container(
+              height: 150,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.pink.withOpacity(0.3)),
+              ),
+              child: _clothImagePath != null && File(_clothImagePath!).existsSync()
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        children: [
+                          Image.file(File(_clothImagePath!), fit: BoxFit.cover, width: double.infinity, height: double.infinity),
+                          Positioned(
+                            right: 8, top: 8,
+                            child: CircleAvatar(
+                             backgroundColor: Colors.black54,
+                              child: IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.white, size: 20),
+                                onPressed: () => setState(() => _clothImagePath = null),
+                              ),
+                            ),
+                          )
+                        ],
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () => _pickClothImage(ImageSource.camera),
+                          icon: const Icon(Icons.camera_alt),
+                          label: const Text("Live Camera"),
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.pink, foregroundColor: Colors.white),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () => _pickClothImage(ImageSource.gallery),
+                          icon: const Icon(Icons.image),
+                          label: const Text("Gallery Logs"),
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade800, foregroundColor: Colors.white),
+                        ),
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 20),
             TextField(
               controller: mobileController,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: "Customer Mobile",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.phone),
-              ),
+              decoration: const InputDecoration(labelText: "Customer Mobile", border: OutlineInputBorder(), prefixIcon: Icon(Icons.phone)),
               onChanged: loadCustomerByMobile,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: customerNameController,
-              decoration: const InputDecoration(
-                labelText: "Customer Name",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.person),
-              ),
+              decoration: const InputDecoration(labelText: "Customer Name", border: OutlineInputBorder(), prefixIcon: Icon(Icons.person)),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: addressController,
-              decoration: const InputDecoration(
-                labelText: "Address (Optional)",
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.home),
-              ),
+              decoration: const InputDecoration(labelText: "Address (Optional)", border: OutlineInputBorder(), prefixIcon: Icon(Icons.home)),
             ),
             const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => pickDate(
-                      initialDate: orderDate,
-                      onPicked: (date) => setState(() => orderDate = date),
-                    ),
+                    onPressed: () => pickDate(initialDate: orderDate, onPicked: (date) => setState(() => orderDate = date)),
                     icon: const Icon(Icons.calendar_today),
                     label: Text("Order: ${formatDate(orderDate)}"),
                   ),
@@ -354,10 +380,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => pickDate(
-                      initialDate: deliveryDate,
-                      onPicked: (date) => setState(() => deliveryDate = date),
-                    ),
+                    onPressed: () => pickDate(initialDate: deliveryDate, onPicked: (date) => setState(() => deliveryDate = date)),
                     icon: const Icon(Icons.local_shipping),
                     label: Text("Delivery: ${formatDate(deliveryDate)}"),
                   ),
@@ -368,10 +391,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  "Selected Garments / Designs",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                const Text("Selected Garments / Designs", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 OutlinedButton.icon(
                   onPressed: showDesignPicker,
                   icon: const Icon(Icons.add_photo_alternate, size: 18),
@@ -399,10 +419,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                item["name"]?.toString() ?? "Design",
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
+                              Text(item["name"]?.toString() ?? "Design", style: const TextStyle(fontWeight: FontWeight.bold)),
                               const SizedBox(height: 8),
                               Row(
                                 children: [
@@ -412,12 +429,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                     child: TextFormField(
                                       initialValue: item["price"].toString(),
                                       keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        prefixText: "₹ ",
-                                        labelText: "Rate",
-                                        border: OutlineInputBorder(),
-                                        contentPadding: EdgeInsets.symmetric(horizontal: 8),
-                                      ),
+                                      decoration: const InputDecoration(prefixText: "₹ ", labelText: "Rate", border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8)),
                                       onChanged: (value) {
                                         setState(() {
                                           selectedDesigns[index]["price"] = double.tryParse(value) ?? 0;
@@ -438,10 +450,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                                           }
                                         },
                                       ),
-                                      Text(
-                                        item["quantity"].toString(),
-                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                                      ),
+                                      Text(item["quantity"].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                                       IconButton(
                                         icon: const Icon(Icons.add_circle_outline, size: 20),
                                         onPressed: () {
@@ -513,11 +522,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: saveOrder,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 50),
-                backgroundColor: Colors.pink,
-                foregroundColor: Colors.white,
-              ),
+              style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50), backgroundColor: Colors.pink, foregroundColor: Colors.white),
               child: Text(isEditing ? "Update Order Details" : "Create & Save Order", style: const TextStyle(fontSize: 16)),
             ),
           ],

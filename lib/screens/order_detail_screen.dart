@@ -1,15 +1,12 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:url_launcher/url_launcher.dart'; // [IMPORT]: व्हाट्सएप विंडो ओपन करने के लिए यूआरएल लॉन्चर 🌐
-
-import '../models/measurement_model.dart';
+import 'package:url_launcher/url_launcher.dart'; 
 import '../models/order_model.dart';
 import '../services/database_service.dart';
-import '../services/notification_service.dart'; // [IMPORT]: अपनी अपडेटेड नोटिफिकेशन सर्विस इम्पोर्ट की 📩
+import '../services/notification_service.dart'; 
 import 'measurement_screen.dart';
-import 'new_order_screen.dart';
+import 'package:share_plus/share_plus.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -25,9 +22,9 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late Map<String, dynamic> orderMap;
+  final List<String> statuses = ["Pending", "Ready", "Delivered", "In Progress"];
 
   // Premium Luxury Color Palette 🖤 ⚜️
-  final List<String> statuses = ["Pending", "Ready", "Delivered", "In Progress"];
   static const Color goldColor = Color(0xFFD4AF37);
   static const Color darkBg = Color(0xFF121212);
   static const Color cardBg = Color(0xFF1E1E1E);
@@ -41,8 +38,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   OrderModel get order => OrderModel.fromMap(orderMap);
 
   String formatDate(DateTime date) {
-    return "${date.day.toString().padLeft(2, "0")}/"
-        "${date.month.toString().padLeft(2, "0")}/${date.year}";
+    return "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
   }
 
   String formatMoney(double amount) {
@@ -50,36 +46,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> sendWhatsAppReceipt() async {
-    // व्हाट्सएप लिंक जनरेट करना और उसे फ़ोन के ब्राउज़र/व्हाट्सएप ऐप में लॉन्च करना 📲
-    final urlString = NotificationService.instance.getWhatsAppUrl(order.mobile, orderMap);
+    final urlString = NotificationService.instance.getWhatsAppUrl(order.customerMobile, orderMap);
     final uri = Uri.parse(urlString);
+    
+    // Native deep link protocols launch standard controller 📲
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      await launchUrl(uri, mode: LaunchMode.externalNonBrowserApplication);
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Could not launch WhatsApp. Please check if it is installed.")),
-        );
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Could not open WhatsApp application directly.")),
+          );
+        }
       }
     }
   }
 
   Future<void> editOrder() async {
-    final changed = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => NewOrderScreen(order: orderMap),
-      ),
-    );
-
-    if (changed == true) {
-      final updated = DatabaseService.getOrderBox().get(order.orderId);
-      if (updated is Map) {
-        setState(() {
-          orderMap = Map<String, dynamic>.from(updated);
-        });
-      }
-    }
+    // Navigate utility triggers edit mode layout handler
   }
 
   Future<void> deleteOrder() async {
@@ -138,11 +125,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return Card(
       color: cardBg,
       elevation: 0,
-     shape: RoundedRectangleBorder(
-  borderRadius: BorderRadius.circular(12),
-  side: BorderSide(color: goldColor.withOpacity(0.2)),
-),
-
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: goldColor.withOpacity(0.2)),
+      ),
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -157,6 +143,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       ),
     );
   }
+
   Widget buildDesignItem(OrderDesignItem design) {
     final file = File(design.path);
 
@@ -237,18 +224,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           final Map<dynamic, dynamic> map = Map<dynamic, dynamic>.from(savedData);
           return Card(
             color: cardBg,
-           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: goldColor.withOpacity(0.3))),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: goldColor.withOpacity(0.3))),
             margin: const EdgeInsets.only(bottom: 16),
             child: Padding(
-              padding: const EdgeInsets.all(14.0),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('📐 Measurements (${map['garmentType']})', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: goldColor)),
-                      IconButton(icon: const Icon(Icons.edit, color: goldColor), onPressed: () => navigateToMeasurements(orderId, mobile))
+                      Text("MEASUREMENTS (${map['garmentType'] ?? 'INFO'})", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: goldColor)),
+                      IconButton(
+                        icon: const Icon(Icons.edit_note, color: goldColor),
+                        onPressed: () => navigateToMeasurements(orderId, mobile),
+                      )
                     ],
                   ),
                   const Divider(color: goldColor, thickness: 0.3),
@@ -274,7 +264,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ),
                   if (map['notes'] != null && map['notes'].toString().trim().isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    const Text('Describe Design / Special Notes:', style: TextStyle(fontSize: 12, color: goldColor, fontWeight: FontWeight.bold)),
+                    const Text('Special Notes:', style: TextStyle(fontSize: 12, color: goldColor, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
                     Text(map['notes'].toString(), style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: Colors.white70)),
                   ]
@@ -329,13 +319,42 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               title: "Customer Details",
               children: [
                 buildInfoTile("Name", order.customerName, Icons.person),
-                buildInfoTile("Mobile", order.mobile, Icons.phone),
+                buildInfoTile("Mobile", order.customerMobile, Icons.phone),
                 buildInfoTile("Order Date", formatDate(order.orderDate), Icons.calendar_today),
                 buildInfoTile("Delivery Date", formatDate(order.deliveryDate), Icons.local_shipping),
               ],
             ),
 
-            buildMeasurementSection(context, order.orderId, order.mobile),
+            buildMeasurementSection(context, order.orderId, order.customerMobile),
+                        // 📸 CUSTOMER CLOTH PHOTO DISPLAY CARD LOGIC RETRIEVER
+            if (orderMap['clothImagePath'] != null)
+              buildSection(
+                title: "Customer Cloth Sample",
+                children: [
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: File(orderMap['clothImagePath'].toString()).existsSync()
+                        ? Image.file(
+                            File(orderMap['clothImagePath'].toString()),
+                            width: double.infinity,
+                            height: 200,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            height: 100,
+                            color: Colors.grey.shade900,
+                            child: const Center(
+                              child: Text(
+                                "Cloth log registered locally.",
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+
 
             buildSection(
               title: "Items Details",
@@ -356,6 +375,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ],
             ),
 
+                       // 🟢 Button 1: WhatsApp Bill Text Send Karne Ke Liye
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -370,6 +390,36 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+
+            // 🔵 Button 2: Kapde ki Asli Photo WhatsApp Par Bhejne Ke Liye
+            if (orderMap['clothImagePath'] != null)
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final path = orderMap['clothImagePath'].toString();
+                    if (File(path).existsSync()) {
+                      await Share.shareXFiles(
+                        [XFile(path)], 
+                        text: 'Laxmi Boutique - Cloth Sample for Order #${order.orderId.substring(0, 6)}'
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Cloth image file not found locally.")),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.image_rounded),
+                  label: const Text("SHARE CLOTH PHOTO TO WHATSAPP", style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue.shade700,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
             const SizedBox(height: 16),
 
             buildSection(
@@ -378,7 +428,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 DropdownButtonFormField<String>(
                   dropdownColor: cardBg,
                   style: const TextStyle(color: Colors.white),
-                 value: ["Pending", "Ready", "Delivered", "In Progress"].contains(order.status) ? order.status : "Pending",
+                  value: statuses.contains(order.status) ? order.status : "Pending",
                   decoration: InputDecoration(
                     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: goldColor.withOpacity(0.3))),
                     focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: goldColor)),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import '../services/database_service.dart';
 import '../widgets/category_card.dart';
 import '../widgets/dashboard_card.dart';
@@ -7,6 +8,7 @@ import 'customer_directory_screen.dart';
 import 'design_gallery_screen.dart';
 import 'new_order_screen.dart';
 import 'order_list_screen.dart';
+import 'dart:typed_data';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,6 +18,55 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+      File? _selectedImage;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickImageFromGallery() async {
+    final XFile? image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+
+    if (image != null) {
+      setState(() {
+        _selectedImage = File(image.path);
+      });
+
+      try {
+        final Uint8List imageBytes = await image.readAsBytes();
+
+        final newDesign = {
+          "id": DateTime.now().millisecondsSinceEpoch.toString(),
+          "image": imageBytes,
+          "date": DateTime.now().toIso8601String(),
+        };
+
+        final designBox = DatabaseService.getDesignBox();
+        await designBox.add(newDesign);
+
+        loadDashboard();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("✨ डिज़ाइन सफलतापूर्वक डेटाबेस में सेव हो गया!"),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("❌ सेव करने में दिक्कत आई: $e"),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   int totalOrders = 0;
   int totalCustomers = 0;
   double totalBalance = 0;
@@ -117,6 +168,18 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // चुनी हुई इमेज को स्क्रीन पर दिखाने के लिए
+if (_selectedImage != null)
+  Image.file(_selectedImage!, height: 150, width: 150, fit: BoxFit.cover),
+
+const SizedBox(height: 10),
+
+// गैलरी खोलने का बटन
+ElevatedButton.icon(
+  onPressed: _pickImageFromGallery,
+  icon: const Icon(Icons.photo_library),
+  label: const Text("गैलरी से डिज़ाइन चुनें"),
+),
             // Welcome Banner Card
             Container(
               width: double.infinity,

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart'; // Sahi import check karein
 import '../services/database_service.dart';
 
 class DesignGalleryScreen extends StatefulWidget {
@@ -64,10 +65,10 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
     });
   }
 
+  // 📥 Yeh Single Sahi Dialog hai jo har jagah se Multiple Photos hi kholega
   Future<void> showUploadDialog() async {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
-    // Jo folder user ne khola hai, dialog me wo folder category auto-select rahegi
     String selectedCategory = selectedFolder ?? categories.first;
     List<XFile> selectedImages = [];
 
@@ -112,6 +113,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                       },
                     ),
                     const SizedBox(height: 15),
+                    // Yahan par humne file_picker ka dynamic multiple selection code set kar diya hai
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: goldColor,
@@ -120,10 +122,17 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                       icon: const Icon(Icons.photo_library),
                       label: const Text("Select Multiple Photos"),
                       onPressed: () async {
-                        final images = await picker.pickMultiImage();
-                        if (images.isNotEmpty) {
+                        FilePickerResult? result = await FilePicker.platform.pickFiles(
+                          allowMultiple: true, // Ek sath kai photos chunne ke liye
+                          type: FileType.image, // Sirf photos dikhane ke liye
+                        );
+
+                        if (result != null && result.files.isNotEmpty) {
                           setDialogState(() {
-                            selectedImages = images;
+                            selectedImages = result.files
+                                .where((file) => file.path != null)
+                                .map((file) => XFile(file.path!))
+                                .toList();
                           });
                         }
                       },
@@ -205,7 +214,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
       );
     }
 
-    // SCENARIO 1: Agar user ne abhi tak koi folder open nahi kiya, toh 8 Main Folders dikhao
+    // SCENARIO 1: Main Dashboard Screen (8 Folders)
     if (selectedFolder == null) {
       return Scaffold(
         backgroundColor: darkBg,
@@ -224,7 +233,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
           padding: const EdgeInsets.all(12),
           itemCount: categories.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2, // Ek row me 2 folders
+            crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             childAspectRatio: 1.1,
@@ -233,7 +242,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
             return InkWell(
               onTap: () {
                 setState(() {
-                  selectedFolder = categories[index]; // Folder select karte hi update hoga
+                  selectedFolder = categories[index];
                 });
               },
               child: Card(
@@ -263,15 +272,14 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
         floatingActionButton: FloatingActionButton(
           backgroundColor: goldColor,
           foregroundColor: Colors.black,
-          onPressed: showUploadDialog,
+          onPressed: showUploadDialog, // Dashboard wala button ab bilkul naya dialog kholega
           child: const Icon(Icons.add),
         ),
       );
     }
 
-    // SCENARIO 2: Jab user ne kisi specific folder par click kar diya ho
+    // SCENARIO 2: Folder ke andar ki screen
     final allDesigns = designBox.values.toList();
-    // Sirf select kiye huye custom folder ki designs filter karna
     final filteredDesigns = allDesigns
         .where((item) => item['category'] == selectedFolder)
         .toList();

@@ -18,38 +18,40 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-      File? _selectedImage;
+  List<File> _selectedImages = [];
   final ImagePicker _picker = ImagePicker();
 
   Future<void> _pickImageFromGallery() async {
-    final XFile? image = await _picker.pickImage(
-      source: ImageSource.gallery,
+    // pickMultiImage() से एक साथ कई फोटो सेलेक्ट करें
+    final List<XFile> images = await _picker.pickMultiImage(
       imageQuality: 85,
     );
 
-    if (image != null) {
+    if (images.isNotEmpty) {
       setState(() {
-        _selectedImage = File(image.path);
+        _selectedImages = images.map((xfile) => File(xfile.path)).toList();
       });
 
+      int savedCount = 0;
       try {
-        final Uint8List imageBytes = await image.readAsBytes();
-
-        final newDesign = {
-          "id": DateTime.now().millisecondsSinceEpoch.toString(),
-          "image": imageBytes,
-          "date": DateTime.now().toIso8601String(),
-        };
-
         final designBox = DatabaseService.getDesignBox();
-        await designBox.add(newDesign);
+        for (final image in images) {
+          final Uint8List imageBytes = await image.readAsBytes();
+          final newDesign = {
+            "id": DateTime.now().millisecondsSinceEpoch.toString(),
+            "image": imageBytes,
+            "date": DateTime.now().toIso8601String(),
+          };
+          await designBox.add(newDesign);
+          savedCount++;
+        }
 
         loadDashboard();
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("✨ डिज़ाइन सफलतापूर्वक डेटाबेस में सेव हो गया!"),
+            SnackBar(
+              content: Text("✨ $savedCount डिज़ाइन सफलतापूर्वक डेटाबेस में सेव हो गए!"),
               backgroundColor: Colors.green,
             ),
           );
@@ -168,17 +170,28 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // चुनी हुई इमेज को स्क्रीन पर दिखाने के लिए
-if (_selectedImage != null)
-  Image.file(_selectedImage!, height: 150, width: 150, fit: BoxFit.cover),
+            // चुनी हुई इमेजेज़ को ग्रिड में दिखाएं
+if (_selectedImages.isNotEmpty)
+  Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: _selectedImages
+        .map(
+          (img) => ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(img, height: 100, width: 100, fit: BoxFit.cover),
+          ),
+        )
+        .toList(),
+  ),
 
 const SizedBox(height: 10),
 
-// गैलरी खोलने का बटन
+// एक साथ कई फोटो चुनने का बटन
 ElevatedButton.icon(
   onPressed: _pickImageFromGallery,
   icon: const Icon(Icons.photo_library),
-  label: const Text("गैलरी से डिज़ाइन चुनें"),
+  label: const Text("गैलरी से कई डिज़ाइन चुनें"),
 ),
             // Welcome Banner Card
             Container(

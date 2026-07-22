@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 class DatabaseService {
   static const String orderBox = "orders";
@@ -118,6 +122,105 @@ class DatabaseService {
 
   static Future<void> deleteDesign(String id) async {
     await getDesignBox().delete(id);
+  }
+
+  static Future<String> backupDataToFile() async {
+    final directory = await getApplicationDocumentsDirectory();
+    final file = File('${directory.path}/laxmi_boutique_backup.json');
+    final payload = {
+      'orders': _serializeBox(getOrderBox()),
+      'customers': _serializeBox(getCustomerBox()),
+      'measurements': _serializeBox(getMeasurementBox()),
+      'payments': _serializeBox(getPaymentBox()),
+      'designs': _serializeBox(getDesignBox()),
+    };
+
+    await file.writeAsString(jsonEncode(payload));
+    return file.path;
+  }
+
+  static Future<void> restoreDataFromFile(String path) async {
+    final file = File(path);
+    if (!await file.exists()) {
+      throw Exception('Backup file not found');
+    }
+
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Invalid backup format');
+    }
+
+    await _restoreBox(getOrderBox(), decoded['orders']);
+    await _restoreBox(getCustomerBox(), decoded['customers']);
+    await _restoreBox(getMeasurementBox(), decoded['measurements']);
+    await _restoreBox(getPaymentBox(), decoded['payments']);
+    await _restoreBox(getDesignBox(), decoded['designs']);
+  }
+
+  static Map<String, dynamic> _serializeBox(Box box) {
+    final result = <String, dynamic>{};
+    for (final entry in box.toMap().entries) {
+      result[entry.key.toString()] = _serializeValue(entry.value);
+    }
+    return result;
+  }
+
+  static dynamic _serializeValue(dynamic value) {
+    if (value is Uint8List) {
+      return base64Encode(value);
+    }
+    if (value is Map) {
+      final output = <String, dynamic>{};
+      value.forEach((key, item) {
+        output[key.toString()] = _serializeValue(item);
+      });
+      return output;
+    }
+    if (value is List) {
+      return value.map(_serializeValue).toList();
+    }
+    if (value is DateTime) {
+      return value.toIso8601String();
+    }
+    return value;
+  }
+
+  static Future<void> _restoreBox(Box box, dynamic payload) async {
+    await box.clear();
+    if (payload is Map) {
+      for (final entry in payload.entries) {
+        await box.put(entry.key, _restoreValue(entry.value));
+      }
+    }
+  }
+
+  static dynamic _restoreValue(dynamic value) {
+    if (value is String && _looksLikeBase64(value)) {
+      try {
+        return base64Decode(value);
+      } catch (_) {
+        return value;
+      }
+    }
+    if (value is Map) {
+      final output = <String, dynamic>{};
+      value.forEach((key, item) {
+        output[key.toString()] = _restoreValue(item);
+      });
+      return output;
+    }
+    if (value is List) {
+      return value.map(_restoreValue).toList();
+    }
+    return value;
+  }
+
+  static bool _looksLikeBase64(String value) {
+    if (value.length % 4 != 0) {
+      return false;
+    }
+    final regex = RegExp(r'^[A-Za-z0-9+/=]+$');
+    return regex.hasMatch(value);
   }
     // 1. सभी ग्राहकों (Unique Customers) की लिस्ट और उनकी समरी निकालना
   static List<Map<String, dynamic>> getAllUniqueCustomers() {

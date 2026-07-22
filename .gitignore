@@ -43,3 +43,15 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+# Project Backups
+android_old/
+android_old_backup/
+temp_app/
+temp_project/
+
+# Temporary Logs
+flutter_error.txt
+runlog.txt
+
+# Android Build Reports
+android/build/

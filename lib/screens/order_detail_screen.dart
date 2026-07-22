@@ -146,6 +146,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget buildDesignItem(OrderDesignItem design) {
     final file = File(design.path);
+    final measurementSummary = design.measurement.entries
+        .where((entry) => entry.value != null && entry.value.toString().trim().isNotEmpty)
+        .map((entry) => '${entry.key}: ${entry.value}')
+        .join(', ');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -159,7 +163,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: file.existsSync()
+            child: design.path.isNotEmpty && file.existsSync()
                 ? Image.file(file, width: 64, height: 64, fit: BoxFit.cover)
                 : Container(
                     width: 64,
@@ -174,8 +178,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(design.name, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                if (design.category.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(design.category, style: const TextStyle(color: goldColor, fontSize: 12)),
+                ],
                 const SizedBox(height: 4),
                 Text("${formatMoney(design.price)} x ${design.quantity}", style: const TextStyle(color: Colors.white70)),
+                if (design.fitType.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text("Fit: ${design.fitType}", style: const TextStyle(color: Colors.white70)),
+                ],
+                if (measurementSummary.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text("Measurements: $measurementSummary", style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+                if (design.notes.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text("Notes: ${design.notes}", style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
               ],
             ),
           ),

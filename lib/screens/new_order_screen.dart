@@ -1,6 +1,6 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart'; // [IMPORT] Camera use karne ke liye
+import 'package:image_picker/image_picker.dart';
 import '../models/order_model.dart';
 import '../services/database_service.dart';
 import '../utils/id_generator.dart';
@@ -25,7 +25,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final advanceController = TextEditingController(text: "0");
   final ImagePicker _clothPicker = ImagePicker();
 
-  // Cloth image path track karne ke liye naya variable 📸
   String? _clothImagePath;
 
   void loadCustomerByMobile(String mobile) {
@@ -50,6 +49,25 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final List<Map<String, dynamic>> allDesigns = [];
   final List<Map<String, dynamic>> selectedDesigns = [];
   final List<String> statuses = ["Pending", "Ready", "Delivered"];
+  final List<String> categories = [
+    "Sarees",
+    "Suits",
+    "Lehengas",
+    "Neck Designs",
+    "Collar Designs",
+    "Pant Designs",
+    "Sleeves",
+    "New Collection",
+  ];
+  final List<String> fitTypes = ["Regular", "Slim", "Loose"];
+  final List<Map<String, String>> measurementFields = [
+    {"label": "Chest", "key": "chest"},
+    {"label": "Waist", "key": "waist"},
+    {"label": "Hip", "key": "hip"},
+    {"label": "Length", "key": "length"},
+    {"label": "Neck", "key": "neck"},
+    {"label": "Sleeve", "key": "sleeve"},
+  ];
 
   late String orderId;
   late DateTime orderDate;
@@ -94,6 +112,82 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       );
   }
 
+  Map<String, dynamic> _buildItemMap({
+    required String name,
+    String path = "",
+    double price = 0,
+    int quantity = 1,
+    String category = "",
+    bool isCustomStitching = false,
+    Map<String, dynamic>? measurement,
+    String fitType = "Regular",
+    String notes = "",
+  }) {
+    return {
+      "name": name,
+      "path": path,
+      "price": price,
+      "quantity": quantity,
+      "category": category,
+      "measurement": Map<String, dynamic>.from(measurement ?? {}),
+      "fitType": fitType,
+      "notes": notes,
+      "isCustomStitching": isCustomStitching,
+    };
+  }
+
+  void _addGalleryItem(Map<String, dynamic> design) {
+    final path = design["path"]?.toString() ?? "";
+    final existingIndex = selectedDesigns.indexWhere(
+      (item) => item["path"]?.toString() == path && item["isCustomStitching"] != true,
+    );
+
+    if (existingIndex >= 0) {
+      setState(() {
+        selectedDesigns[existingIndex]["quantity"] = (selectedDesigns[existingIndex]["quantity"] as int) + 1;
+      });
+      return;
+    }
+
+    setState(() {
+      selectedDesigns.add(
+        _buildItemMap(
+          name: design["name"]?.toString() ?? "",
+          path: path,
+          price: double.tryParse(design["price"]?.toString() ?? "") ?? 0,
+          quantity: 1,
+          category: design["category"]?.toString() ?? "",
+        ),
+      );
+    });
+  }
+
+  void _addCustomItem({required String name, required double price, required int quantity}) {
+    if (name.trim().isEmpty) return;
+    setState(() {
+      selectedDesigns.add(
+        _buildItemMap(
+          name: name.trim(),
+          price: price,
+          quantity: quantity,
+          category: "Custom Stitching",
+          isCustomStitching: true,
+        ),
+      );
+    });
+  }
+
+  void _copyPreviousMeasurement(int index) {
+    if (index <= 0 || selectedDesigns.length <= index - 1) return;
+
+    final previousItem = selectedDesigns[index - 1];
+    setState(() {
+      selectedDesigns[index]["measurement"] = Map<String, dynamic>.from(previousItem["measurement"] ?? {});
+      selectedDesigns[index]["fitType"] = previousItem["fitType"]?.toString() ?? "Regular";
+      selectedDesigns[index]["notes"] = previousItem["notes"]?.toString() ?? "";
+    });
+  }
+
   void loadExistingOrder() {
     final rawOrder = widget.order;
     if (rawOrder == null) return;
@@ -108,20 +202,24 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     orderDate = order.orderDate;
     deliveryDate = order.deliveryDate;
     status = statuses.contains(order.status) ? order.status : "Pending";
-    
-    // Existing cloth image load configuration
+
     _clothImagePath = rawOrder['clothImagePath']?.toString();
 
     selectedDesigns
       ..clear()
       ..addAll(
         order.designs.map((design) {
-          return {
-            "name": design.name,
-            "path": design.path,
-            "price": design.price,
-            "quantity": design.quantity,
-          };
+          return _buildItemMap(
+            name: design.name,
+            path: design.path,
+            price: design.price,
+            quantity: design.quantity,
+            category: design.category,
+            measurement: design.measurement,
+            fitType: design.fitType,
+            notes: design.notes,
+            isCustomStitching: design.isCustomStitching,
+          );
         }),
       );
   }
@@ -158,27 +256,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     return "${date.day.toString().padLeft(2, "0")}/${date.month.toString().padLeft(2, "0")}/${date.year}";
   }
 
-  void toggleDesign(Map<String, dynamic> design, bool selected) {
-    final path = design["path"]?.toString() ?? "";
-
-    setState(() {
-      if (selected) {
-        final alreadySelected = selectedDesigns.any((item) => item["path"]?.toString() == path);
-
-        if (!alreadySelected) {
-          selectedDesigns.add({
-            "name": design["name"]?.toString() ?? "",
-            "path": path,
-            "price": double.tryParse(design["price"]?.toString() ?? "") ?? 0,
-            "quantity": 1,
-          });
-        }
-      } else {
-        selectedDesigns.removeWhere((item) => item["path"]?.toString() == path);
-      }
-    });
-  }
-  // Function: Camera ya Gallery se cloth ki live photo select karne ke liye 📸
   Future<void> _pickClothImage(ImageSource source) async {
     try {
       final XFile? pickedFile = await _clothPicker.pickImage(source: source, imageQuality: 85);
@@ -193,57 +270,146 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   Future<void> showDesignPicker() async {
-    final temporarySelection = selectedDesigns.map((design) => design["path"]?.toString() ?? "").toSet();
-
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            bool galleryMode = true;
+            String category = categories.first;
+            final customNameController = TextEditingController();
+            final customPriceController = TextEditingController(text: "0");
+            final customQuantityController = TextEditingController(text: "1");
+
             return SafeArea(
               child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.75,
+                height: MediaQuery.of(context).size.height * 0.85,
                 child: Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Expanded(child: Text("Select Designs", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+                          const Expanded(
+                            child: Text(
+                              "Add Order Item",
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                            ),
+                          ),
                           IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: allDesigns.isEmpty
-                          ? const Center(child: Text("No designs found"))
-                          : ListView.builder(
-                              itemCount: allDesigns.length,
-                              itemBuilder: (context, index) {
-                                final design = allDesigns[index];
-                                final path = design["path"]?.toString() ?? "";
-                                final selected = temporarySelection.contains(path);
-
-                                return CheckboxListTile(
-                                  value: selected,
-                                  secondary: _DesignThumb(path: path),
-                                  title: Text(design["name"]?.toString() ?? "", maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  subtitle: Text("Base Price: \u20B9 ${design["price"] ?? 0}"),
-                                  onChanged: (value) {
-                                    setSheetState(() {
-                                      if (value == true) {
-                                        temporarySelection.add(path);
-                                      } else {
-                                        temporarySelection.remove(path);
-                                      }
-                                    });
-                                    toggleDesign(design, value == true);
-                                  },
-                                );
-                              },
-                            ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ToggleButtons(
+                        isSelected: [galleryMode, !galleryMode],
+                        borderRadius: BorderRadius.circular(8),
+                        onPressed: (index) {
+                          setSheetState(() {
+                            galleryMode = index == 0;
+                          });
+                        },
+                        children: const [
+                          Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text("Gallery Design")),
+                          Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text("Custom Stitching")),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    if (galleryMode) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: categories.map((item) {
+                            final selected = item == category;
+                            return ChoiceChip(
+                              label: Text(item),
+                              selected: selected,
+                              onSelected: (_) {
+                                setSheetState(() {
+                                  category = item;
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: allDesigns.isEmpty
+                            ? const Center(child: Text("No designs found"))
+                            : ListView.builder(
+                                itemCount: allDesigns
+                                    .where((design) {
+                                      final designCategory = design["category"]?.toString() ?? "";
+                                      return designCategory.isEmpty || designCategory == category;
+                                    })
+                                    .length,
+                                itemBuilder: (context, index) {
+                                  final filteredDesigns = allDesigns.where((design) {
+                                    final designCategory = design["category"]?.toString() ?? "";
+                                    return designCategory.isEmpty || designCategory == category;
+                                  }).toList();
+                                  final design = filteredDesigns[index];
+                                  final path = design["path"]?.toString() ?? "";
+
+                                  return ListTile(
+                                    leading: _DesignThumb(path: path),
+                                    title: Text(design["name"]?.toString() ?? "", maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text("Base Price: ₹ ${design["price"] ?? 0}"),
+                                    trailing: IconButton(
+                                      icon: const Icon(Icons.add_circle_outline),
+                                      onPressed: () {
+                                        _addGalleryItem(design);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text("Added ${design["name"]}")),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ] else ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: customNameController,
+                              decoration: const InputDecoration(labelText: "Item Name", border: OutlineInputBorder()),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: customPriceController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: "Price", border: OutlineInputBorder()),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: customQuantityController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: "Quantity", border: OutlineInputBorder()),
+                            ),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                final price = double.tryParse(customPriceController.text) ?? 0;
+                                final quantity = int.tryParse(customQuantityController.text) ?? 1;
+                                _addCustomItem(name: customNameController.text, price: price, quantity: quantity);
+                                Navigator.pop(context);
+                              },
+                              icon: const Icon(Icons.add),
+                              label: const Text("Add Custom Stitching"),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -260,6 +426,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       return;
     }
 
+    if (selectedDesigns.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Add at least one item before saving.")));
+      return;
+    }
+
     final orderMapPayload = {
       'orderId': orderId,
       'customerName': customerNameController.text.trim(),
@@ -272,13 +443,19 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       'advance': advance,
       'subtotal': subtotal,
       'balance': balance,
-      'clothImagePath': _clothImagePath, // Save cloth image to Hive safely 📁
+      'clothImagePath': _clothImagePath,
       'designs': selectedDesigns.map((d) {
+        final measurement = d['measurement'];
         return {
-          'name': d["name"]?.toString() ?? "",
-          'path': d["path"]?.toString() ?? "",
-          'price': double.tryParse(d["price"].toString()) ?? 0,
-          'quantity': int.tryParse(d["quantity"].toString()) ?? 1,
+          'name': d['name']?.toString() ?? "",
+          'path': d['path']?.toString() ?? "",
+          'price': double.tryParse(d['price'].toString()) ?? 0,
+          'quantity': int.tryParse(d['quantity'].toString()) ?? 1,
+          'category': d['category']?.toString() ?? "",
+          'measurement': measurement is Map ? Map<String, dynamic>.from(measurement) : <String, dynamic>{},
+          'fitType': d['fitType']?.toString() ?? "Regular",
+          'notes': d['notes']?.toString() ?? "",
+          'isCustomStitching': d['isCustomStitching'] == true,
         };
       }).toList(),
     };
@@ -289,6 +466,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       Navigator.pop(context, true);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -302,7 +480,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 📸 PREMIUM LIVE CLOTH CAPTURE CONTAINER VIEW SETUP
             const Text("Capture Customer Cloth Photo", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Container(
@@ -320,9 +497,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         children: [
                           Image.file(File(_clothImagePath!), fit: BoxFit.cover, width: double.infinity, height: double.infinity),
                           Positioned(
-                            right: 8, top: 8,
+                            right: 8,
+                            top: 8,
                             child: CircleAvatar(
-                             backgroundColor: Colors.black54,
+                              backgroundColor: Colors.black54,
                               child: IconButton(
                                 icon: const Icon(Icons.delete, color: Colors.white, size: 20),
                                 onPressed: () => setState(() => _clothImagePath = null),
@@ -391,80 +569,150 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text("Selected Garments / Designs", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const Text("Order Items", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 OutlinedButton.icon(
                   onPressed: showDesignPicker,
-                  icon: const Icon(Icons.add_photo_alternate, size: 18),
-                  label: const Text("Select"),
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: const Text("Add Item"),
                   style: OutlinedButton.styleFrom(foregroundColor: Colors.pink),
                 ),
               ],
             ),
             const SizedBox(height: 10),
+            if (selectedDesigns.isEmpty)
+              const Text("Add at least one item to create the order.", style: TextStyle(color: Colors.grey)),
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: selectedDesigns.length,
               itemBuilder: (context, index) {
                 final item = selectedDesigns[index];
+                final measurement = Map<String, dynamic>.from(item["measurement"] ?? {});
                 return Card(
                   margin: const EdgeInsets.symmetric(vertical: 6),
                   child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Row(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _DesignThumb(path: item["path"]?.toString() ?? ""),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(item["name"]?.toString() ?? "Design", style: const TextStyle(fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              Row(
+                        Row(
+                          children: [
+                            item["isCustomStitching"] == true
+                                ? const Icon(Icons.content_cut, color: Colors.pink)
+                                : _DesignThumb(path: item["path"]?.toString() ?? ""),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  SizedBox(
-                                    width: 100,
-                                    height: 40,
-                                    child: TextFormField(
-                                      initialValue: item["price"].toString(),
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(prefixText: "₹ ", labelText: "Rate", border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8)),
-                                      onChanged: (value) {
-                                        setState(() {
-                                          selectedDesigns[index]["price"] = double.tryParse(value) ?? 0;
-                                        });
-                                      },
-                                    ),
+                                  TextFormField(
+                                    initialValue: item["name"]?.toString() ?? "",
+                                    decoration: const InputDecoration(labelText: "Item Name", border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8)),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        selectedDesigns[index]["name"] = value;
+                                      });
+                                    },
                                   ),
-                                  const SizedBox(width: 12),
-                                  Row(
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.remove_circle_outline, size: 20),
-                                        onPressed: () {
-                                          if ((item["quantity"] as int) > 1) {
-                                            setState(() {
-                                              selectedDesigns[index]["quantity"] = (item["quantity"] as int) - 1;
-                                            });
-                                          }
-                                        },
-                                      ),
-                                      Text(item["quantity"].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                                      IconButton(
-                                        icon: const Icon(Icons.add_circle_outline, size: 20),
-                                        onPressed: () {
-                                          setState(() {
-                                            selectedDesigns[index]["quantity"] = (item["quantity"] as int) + 1;
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  ),
+                                  const SizedBox(height: 8),
+                                  if (item["category"]?.toString().isNotEmpty == true)
+                                    Text(item["category"].toString(), style: const TextStyle(color: Colors.pink, fontSize: 12)),
                                 ],
                               ),
-                            ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                initialValue: item["price"].toString(),
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(prefixText: "₹ ", labelText: "Rate", border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8)),
+                                onChanged: (value) {
+                                  setState(() {
+                                    selectedDesigns[index]["price"] = double.tryParse(value) ?? 0;
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.remove_circle_outline, size: 20),
+                                  onPressed: () {
+                                    if ((item["quantity"] as int) > 1) {
+                                      setState(() {
+                                        selectedDesigns[index]["quantity"] = (item["quantity"] as int) - 1;
+                                      });
+                                    }
+                                  },
+                                ),
+                                Text(item["quantity"].toString(), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                                IconButton(
+                                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                                  onPressed: () {
+                                    setState(() {
+                                      selectedDesigns[index]["quantity"] = (item["quantity"] as int) + 1;
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          value: item["fitType"]?.toString() ?? "Regular",
+                          decoration: const InputDecoration(labelText: "Fit Type", border: OutlineInputBorder()),
+                          items: fitTypes.map((fit) => DropdownMenuItem(value: fit, child: Text(fit))).toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              selectedDesigns[index]["fitType"] = value ?? "Regular";
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        if (index > 0)
+                          OutlinedButton.icon(
+                            onPressed: () => _copyPreviousMeasurement(index),
+                            icon: const Icon(Icons.copy_all),
+                            label: const Text("Copy Previous Measurement"),
                           ),
+                        const SizedBox(height: 8),
+                        Text("Measurements", style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: measurementFields.map((field) {
+                            return SizedBox(
+                              width: 140,
+                              child: TextFormField(
+                                initialValue: measurement[field["key"]]?.toString() ?? "",
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(labelText: field["label"], border: const OutlineInputBorder()),
+                                onChanged: (value) {
+                                  setState(() {
+                                    selectedDesigns[index]["measurement"][field["key"]] = value;
+                                  });
+                                },
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          initialValue: item["notes"]?.toString() ?? "",
+                          maxLines: 2,
+                          decoration: const InputDecoration(labelText: "Notes", border: OutlineInputBorder()),
+                          onChanged: (value) {
+                            setState(() {
+                              selectedDesigns[index]["notes"] = value;
+                            });
+                          },
                         ),
                       ],
                     ),

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_id": "your-project-id",
-    "project_number": "000000000000",
-    "storage_bucket": "your-project-id.firebasestorage.app"
+    "project_number": "424545486420",
+    "project_id": "laxmi-boutique",
+    "storage_bucket": "laxmi-boutique.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:000000000000000",
+        "mobilesdk_app_id": "1:424545486420:android:0131930dee0dd29b4acfc1",
         "android_client_info": {
           "package_name": "com.example.laxmi_boutique"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "YOUR_ANDROID_API_KEY"
+          "current_key": "AIzaSyDMRf-CQz8xQYY-v-q8ABhASv2GI4v6P50"
         }
       ],
       "services": {

@@ -1,6 +1,7 @@
 import 'package:laxmi_boutique/services/database_service.dart';
 import 'package:laxmi_boutique/services/repositories/app_repository.dart';
 import 'package:laxmi_boutique/services/repositories/hive_repository.dart';
+export 'package:laxmi_boutique/services/repositories/hive_repository.dart';
 
 enum AppBackend { hive, firebase }
 

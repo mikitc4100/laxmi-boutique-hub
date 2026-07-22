@@ -3,7 +3,8 @@ import '../models/order_model.dart';
 import '../services/database_service.dart';
 import 'new_order_screen.dart';
 import 'order_detail_screen.dart';
-import 'measurement_screen.dart'; // Connected to our new screen
+import 'measurement_screen.dart';
+import '../services/receipt_service.dart';
 
 class OrderListScreen extends StatefulWidget {
   final String? status;
@@ -113,6 +114,20 @@ class _OrderListScreenState extends State<OrderListScreen> {
     if (changed == true) {
       loadOrders();
     }
+  }
+
+  Future<void> duplicateOrder(Map<String, dynamic> order) async {
+    final copy = Map<String, dynamic>.from(order);
+    final newId = DateTime.now().millisecondsSinceEpoch.toString();
+    copy['orderId'] = newId;
+    copy['orderDate'] = DateTime.now().toIso8601String();
+    copy['deliveryDate'] = (DateTime.tryParse(copy['deliveryDate']?.toString() ?? '') ?? DateTime.now()).add(const Duration(days: 7)).toIso8601String();
+    copy['status'] = 'Pending';
+    copy['balance'] = copy['balance'] ?? copy['subtotal'] ?? 0;
+    await DatabaseService.getOrderBox().put(newId, copy);
+    loadOrders();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order duplicated')));
   }
 
   Future<void> deleteOrder(Map<String, dynamic> order) async {
@@ -286,6 +301,28 @@ class _OrderListScreenState extends State<OrderListScreen> {
                                                 ),
                                               );
                                             },
+                                          ),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.green.shade700,
+                                              foregroundColor: Colors.white,
+                                              visualDensity: VisualDensity.compact,
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            ),
+                                            icon: const Icon(Icons.copy, size: 14),
+                                            label: const Text("Duplicate", style: TextStyle(fontSize: 12)),
+                                            onPressed: () => duplicateOrder(order),
+                                          ),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.blue.shade700,
+                                              foregroundColor: Colors.white,
+                                              visualDensity: VisualDensity.compact,
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            ),
+                                            icon: const Icon(Icons.receipt_long, size: 14),
+                                            label: const Text("Receipt", style: TextStyle(fontSize: 12)),
+                                            onPressed: () => ReceiptService.shareReceipt(context, order),
                                           ),
                                         ],
                                       ),

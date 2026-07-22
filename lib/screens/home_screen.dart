@@ -8,6 +8,9 @@ import 'customer_directory_screen.dart';
 import 'design_gallery_screen.dart';
 import 'new_order_screen.dart';
 import 'order_list_screen.dart';
+import 'delivery_calendar_screen.dart';
+import 'reports_screen.dart';
+import 'backup_restore_screen.dart';
 import 'dart:typed_data';
 
 class HomeScreen extends StatefulWidget {
@@ -285,7 +288,7 @@ ElevatedButton.icon(
             ),
             const SizedBox(height: 28),
             const Text(
-              "Dashboard Overview",
+              "Dashboard",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -356,6 +359,39 @@ ElevatedButton.icon(
                   title: "Delivered",
                   value: "$deliveredOrders",
                   onTap: () => openOrders(status: "Delivered"),
+                ),
+                DashboardCard(
+                  icon: Icons.calendar_today,
+                  title: "Deliveries",
+                  value: "Calendar",
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DeliveryCalendarScreen()),
+                    );
+                  },
+                ),
+                DashboardCard(
+                  icon: Icons.bar_chart,
+                  title: "Reports",
+                  value: "Stats",
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ReportsScreen()),
+                    );
+                  },
+                ),
+                DashboardCard(
+                  icon: Icons.backup,
+                  title: "Backup",
+                  value: "Restore",
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BackupRestoreScreen()),
+                    );
+                  },
                 ),
               ],
             ),

@@ -3,12 +3,22 @@ class OrderDesignItem {
   final String path;
   final double price;
   final int quantity;
+  final String category;
+  final Map<String, dynamic> measurement;
+  final String fitType;
+  final String notes;
+  final bool isCustomStitching;
 
   const OrderDesignItem({
     required this.name,
     required this.path,
     required this.price,
     required this.quantity,
+    this.category = "",
+    this.measurement = const {},
+    this.fitType = "Regular",
+    this.notes = "",
+    this.isCustomStitching = false,
   });
 
   double get total => price * quantity;
@@ -19,15 +29,30 @@ class OrderDesignItem {
       "path": path,
       "price": price,
       "quantity": quantity,
+      "category": category,
+      "measurement": Map<String, dynamic>.from(measurement),
+      "fitType": fitType,
+      "notes": notes,
+      "isCustomStitching": isCustomStitching,
     };
   }
 
   factory OrderDesignItem.fromMap(Map map) {
+    final rawMeasurement = map["measurement"];
+    final measurement = rawMeasurement is Map
+        ? Map<String, dynamic>.from(rawMeasurement)
+        : <String, dynamic>{};
+
     return OrderDesignItem(
       name: map["name"]?.toString() ?? "",
       path: map["path"]?.toString() ?? "",
       price: double.tryParse(map["price"]?.toString() ?? "") ?? 0,
       quantity: int.tryParse(map["quantity"]?.toString() ?? "") ?? 1,
+      category: map["category"]?.toString() ?? "",
+      measurement: measurement,
+      fitType: map["fitType"]?.toString() ?? "Regular",
+      notes: map["notes"]?.toString() ?? "",
+      isCustomStitching: map["isCustomStitching"] == true,
     );
   }
 }
@@ -91,8 +116,7 @@ class OrderModel {
 
     final legacyTotal =
         double.tryParse(map["totalAmount"]?.toString() ?? "") ?? 0;
-    final parsedSubtotal =
-        double.tryParse(map["subtotal"]?.toString() ?? "");
+    final parsedSubtotal = double.tryParse(map["subtotal"]?.toString() ?? "");
     final itemSubtotal = parsedDesigns.fold<double>(
       0,
       (sum, item) => sum + item.total,

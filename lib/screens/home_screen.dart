@@ -12,7 +12,12 @@ import 'delivery_calendar_screen.dart';
 import 'reports_screen.dart';
 import 'backup_restore_screen.dart';
 import 'dart:typed_data';
-
+import '../widgets/dashboard/dashboard_header.dart';
+import '../widgets/dashboard/dashboard_stats.dart';
+import '../widgets/dashboard/dashboard_quick_actions.dart';
+import '../widgets/dashboard/dashboard_recent_orders.dart';
+import '../widgets/dashboard/dashboard_bottom_navigation.dart';
+import '../utils/design_number_generator.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -39,12 +44,18 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final designBox = DatabaseService.getDesignBox();
         for (final image in images) {
-          final Uint8List imageBytes = await image.readAsBytes();
-          final newDesign = {
-            "id": DateTime.now().millisecondsSinceEpoch.toString(),
-            "image": imageBytes,
-            "date": DateTime.now().toIso8601String(),
-          };
+         final Uint8List bytes = await image.readAsBytes();
+
+final designNumber =
+    await DesignNumberGenerator.generate("Suit");
+
+final newDesign = {
+  "id": DateTime.now().millisecondsSinceEpoch.toString(),
+  "designNumber": designNumber,
+  "category": "Suit",
+  "image": bytes,
+  "date": DateTime.now().toIso8601String(),
+};
           await designBox.add(newDesign);
           savedCount++;
         }
@@ -190,12 +201,7 @@ if (_selectedImages.isNotEmpty)
 
 const SizedBox(height: 10),
 
-// एक साथ कई फोटो चुनने का बटन
-ElevatedButton.icon(
-  onPressed: _pickImageFromGallery,
-  icon: const Icon(Icons.photo_library),
-  label: const Text("गैलरी से कई डिज़ाइन चुनें"),
-),
+
             // Welcome Banner Card
             Container(
               width: double.infinity,
@@ -234,31 +240,6 @@ ElevatedButton.icon(
             ),
             const SizedBox(height: 20),
             
-            // DESIGN GALLERY BUTTON
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: goldColor,
-                  side: const BorderSide(color: goldColor, width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.photo_library),
-                label: const Text(
-                  "DESIGN GALLERY",
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => DesignGalleryScreen(),
-                    ),
-                  ).then((_) => loadDashboard());
-                },
-              ),
-            ),
             const SizedBox(height: 12),
             
                        // CUSTOMER DIRECTORY BUTTON

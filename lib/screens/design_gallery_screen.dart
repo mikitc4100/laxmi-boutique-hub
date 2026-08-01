@@ -2,23 +2,34 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart'; // Sahi import check karein
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
 import '../services/database_service.dart';
+import '../utils/design_number_generator.dart';
 
 class DesignGalleryScreen extends StatefulWidget {
   const DesignGalleryScreen({super.key});
 
   @override
-  State<DesignGalleryScreen> createState() => _DesignGalleryScreenState();
+  State<DesignGalleryScreen> createState() =>
+      _DesignGalleryScreenState();
 }
 
-class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
+class _DesignGalleryScreenState
+    extends State<DesignGalleryScreen> {
   late Box designBox;
+
   final ImagePicker picker = ImagePicker();
+
   bool isLoading = true;
-  
-  // Is variable se track hoga ki user abhi kis folder ke andar hai
+
   String? selectedFolder;
+
+  final TextEditingController searchController =
+      TextEditingController();
+
+  String searchText = "";
 
   static const Color goldColor = Color(0xffD4AF37);
   static const Color darkBg = Color(0xff121212);
@@ -43,6 +54,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
 
   Future<void> loadBox() async {
     designBox = DatabaseService.getDesignBox();
+
     setState(() {
       isLoading = false;
     });
@@ -51,25 +63,51 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
   Future<void> saveDesign({
     required XFile image,
     required String category,
-    required String name,
+    required String designNumber,
     required String price,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final id =
+        DateTime.now().millisecondsSinceEpoch.toString();
+
+    final appDir =
+        await getApplicationDocumentsDirectory();
+
+    final String fileExtension =
+        p.extension(image.path);
+
+    final String uniqueFileName =
+        "${DateTime.now().millisecondsSinceEpoch}$fileExtension";
+
+    final String savedPath =
+        p.join(appDir.path, uniqueFileName);
+
+    await File(image.path).copy(savedPath);
+
+    print("COPY DONE");
+    print(savedPath);
+
     await designBox.put(id, {
       "id": id,
       "category": category,
-      "name": name,
+      "name": designNumber,
+      "designNumber": designNumber,
       "price": price,
-      "path": image.path,
+      "path": savedPath,
       "favorite": false,
     });
+
+    print("Saved successfully");
+    print(designBox.length);
   }
 
-  // 📥 Yeh Single Sahi Dialog hai jo har jagah se Multiple Photos hi kholega
+  // 📥 Single Upload Dialog
   Future<void> showUploadDialog() async {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
-    String selectedCategory = selectedFolder ?? categories.first;
+
+    String selectedCategory =
+        selectedFolder ?? categories.first;
+
     List<XFile> selectedImages = [];
 
     await showDialog(
@@ -93,15 +131,24 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                     DropdownButtonFormField<String>(
                       value: selectedCategory,
                       dropdownColor: cardBg,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                        color: Colors.white,
+                      ),
                       decoration: const InputDecoration(
                         labelText: "Category",
-                        labelStyle: TextStyle(color: goldColor),
+                        labelStyle: TextStyle(
+                          color: goldColor,
+                        ),
                       ),
                       items: categories.map((e) {
                         return DropdownMenuItem(
                           value: e,
-                          child: Text(e, style: const TextStyle(color: Colors.white)),
+                          child: Text(
+                            e,
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
+                          ),
                         );
                       }).toList(),
                       onChanged: (value) {
@@ -112,8 +159,9 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                         }
                       },
                     ),
-                    const SizedBox(height: 15),
-                    // Yahan par humne file_picker ka dynamic multiple selection code set kar diya hai
+
+                                        const SizedBox(height: 15),
+
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: goldColor,
@@ -122,43 +170,56 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                       icon: const Icon(Icons.photo_library),
                       label: const Text("Select Multiple Photos"),
                       onPressed: () async {
-                        FilePickerResult? result = await FilePicker.platform.pickFiles(
-                          allowMultiple: true, // Ek sath kai photos chunne ke liye
-                          type: FileType.image, // Sirf photos dikhane ke liye
+                        final List<XFile>? images =
+                            await picker.pickMultiImage(
+                          imageQuality: 85,
                         );
 
-                        if (result != null && result.files.isNotEmpty) {
-                          setDialogState(() {
-                            selectedImages = result.files
-                                .where((file) => file.path != null)
-                                .map((file) => XFile(file.path!))
-                                .toList();
-                          });
-                        }
+                        if (images == null || images.isEmpty) return;
+
+                        setDialogState(() {
+                          selectedImages = images;
+                        });
                       },
                     ),
+
                     const SizedBox(height: 10),
+
                     Text(
                       "${selectedImages.length} photos selected",
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                    const SizedBox(height: 15),
-                    TextField(
-                      controller: nameController,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: "Design Name Prefix",
-                        labelStyle: TextStyle(color: Colors.white70),
+                      style: const TextStyle(
+                        color: Colors.white,
                       ),
                     ),
+
+                    const SizedBox(height: 15),
+
+                    TextField(
+                      controller: nameController,
+                      style: const TextStyle(
+                        color: Colors.white,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: "Design Name Prefix",
+                        labelStyle: TextStyle(
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+
                     const SizedBox(height: 10),
+
                     TextField(
                       controller: priceController,
                       keyboardType: TextInputType.number,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(
+                        color: Colors.white,
+                      ),
                       decoration: const InputDecoration(
                         labelText: "Price",
-                        labelStyle: TextStyle(color: Colors.white70),
+                        labelStyle: TextStyle(
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
                   ],
@@ -169,7 +230,12 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                   onPressed: () {
                     Navigator.pop(context);
                   },
-                  child: const Text("Cancel", style: TextStyle(color: Colors.white70)),
+                  child: const Text(
+                    "Cancel",
+                    style: TextStyle(
+                      color: Colors.white70,
+                    ),
+                  ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -177,18 +243,33 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
                     foregroundColor: Colors.black,
                   ),
                   onPressed: () async {
+                    print("Upload button pressed");
+                    print(
+                      "Selected Images: ${selectedImages.length}",
+                    );
+
                     if (selectedImages.isEmpty) return;
-                    for (int i = 0; i < selectedImages.length; i++) {
+
+                    for (final image in selectedImages) {
+                      final designNumber =
+                          await DesignNumberGenerator.generate(
+                        selectedCategory,
+                      );
+
+                      print("Saving: ${image.path}");
+
                       await saveDesign(
-                        image: selectedImages[i],
+                        image: image,
                         category: selectedCategory,
-                        name: "${nameController.text} ${i + 1}",
+                        designNumber: designNumber,
                         price: priceController.text,
                       );
                     }
+
                     if (mounted) {
                       setState(() {});
                     }
+
                     Navigator.pop(context);
                   },
                   child: const Text("Upload"),
@@ -201,7 +282,7 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
     );
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
     if (isLoading) {
       return const Scaffold(
@@ -229,71 +310,117 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
             ),
           ),
         ),
-        body: GridView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: categories.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.1,
-          ),
-          itemBuilder: (context, index) {
-            return InkWell(
-              onTap: () {
-                setState(() {
-                  selectedFolder = categories[index];
-                });
-              },
-              child: Card(
-                color: cardBg,
-                elevation: 4,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.folder, size: 55, color: goldColor),
-                    const SizedBox(height: 10),
-                    Text(
-                      categories[index],
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: goldColor,
+                    foregroundColor: Colors.black,
+                  ),
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text("📷 Gallery se Kai Design Chune"),
+                  onPressed: showUploadDialog,
                 ),
               ),
-            );
-          },
-        ),
-        floatingActionButton: FloatingActionButton(
-          backgroundColor: goldColor,
-          foregroundColor: Colors.black,
-          onPressed: showUploadDialog, // Dashboard wala button ab bilkul naya dialog kholega
-          child: const Icon(Icons.add),
+            ),
+            // Grid of folders
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: categories.length,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.1,
+                ),
+                itemBuilder: (context, index) {
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        selectedFolder = categories[index];
+                      });
+                    },
+                    child: Card(
+                      color: cardBg,
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.folder,
+                            size: 55,
+                            color: goldColor,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            categories[index],
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       );
     }
 
     // SCENARIO 2: Folder ke andar ki screen
+
     final allDesigns = designBox.values.toList();
-    final filteredDesigns = allDesigns
-        .where((item) => item['category'] == selectedFolder)
-        .toList();
-            return Scaffold(
+
+    final filteredDesigns = allDesigns.where((item) {
+      // Match the selected category first.
+      if (item["category"] != selectedFolder) {
+        return false;
+      }
+
+      // If no search text, include all designs for this category.
+      if (searchText.isEmpty) {
+        return true;
+      }
+
+      // Support searching by both designNumber (new designs) and name (legacy field).
+      final designNum = (item["designNumber"] ?? item["name"] ?? "").toString().toLowerCase();
+      return designNum.contains(searchText.toLowerCase());
+    }).toList();
+
+    return Scaffold(
       backgroundColor: darkBg,
       appBar: AppBar(
         backgroundColor: cardBg,
         elevation: 0,
-        // Back arrow button jisse aap wapas 8 folders wale page par ja sakein
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: goldColor),
+          icon: const Icon(
+            Icons.arrow_back,
+            color: goldColor,
+          ),
           onPressed: () {
             setState(() {
-              selectedFolder = null; // Wapas folders list par jaane ke liye
+              selectedFolder = null;
+              searchText = "";
+              searchController.clear();
             });
           },
         ),
@@ -305,108 +432,163 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
           ),
         ),
       ),
-      body: filteredDesigns.isEmpty
-          ? const Center(
-              child: Text(
-                "No Designs Uploaded",
-                style: TextStyle(color: Colors.white, fontSize: 16),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: goldColor,
+                  foregroundColor: Colors.black,
+                ),
+                icon: const Icon(Icons.photo_camera),
+                label: const Text("📷 Gallery se Kai Design Chune"),
+                onPressed: showUploadDialog,
               ),
-            )
-          : GridView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: filteredDesigns.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: .75,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: TextField(
+              controller: searchController,
+              style: const TextStyle(
+                color: Colors.white,
               ),
-              itemBuilder: (context, index) {
-                final design = Map<String, dynamic>.from(filteredDesigns[index]);
-                final imageFile = File(design["path"] ?? "");
+              decoration: InputDecoration(
+                hintText: "Search Design Number",
+                hintStyle: const TextStyle(
+                  color: Colors.white54,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: goldColor,
+                ),
+                filled: true,
+                fillColor: cardBg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  searchText = value;
+                });
+              },
+            ),
+          ),
 
-                return Card(
-                  color: cardBg,
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      Column(
-                        children: [
-                          Expanded(
-                            child: imageFile.existsSync()
-                                ? Image.file(
-                                    imageFile,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                  )
-                                : const Icon(
-                                    Icons.image,
-                                    color: Colors.white,
-                                  ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            key: Key(design['id'].toString()),
-                            child: Column(
+                    Expanded(
+            child: filteredDesigns.isEmpty
+                ? const Center(
+                    child: Text(
+                      "No Designs Found",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                      ),
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: filteredDesigns.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 0.75,
+                    ),
+                    itemBuilder: (context, index) {
+                      final design = Map<String, dynamic>.from(
+                        filteredDesigns[index],
+                      );
+
+                      final imageFile = File(
+                        design["path"] ?? "",
+                      );
+
+                      return Card(
+                        color: cardBg,
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          children: [
+                            Column(
                               children: [
-                                Text(
-                                  design["name"] ?? "",
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Expanded(
+                                  child: imageFile.existsSync()
+                                      ? Image.file(
+                                          imageFile,
+                                          fit: BoxFit.cover,
+                                          width: double.infinity,
+                                        )
+                                      : const Icon(
+                                          Icons.image,
+                                          color: Colors.white,
+                                        ),
                                 ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  design["category"] ?? "",
-                                  style: const TextStyle(
-                                    color: goldColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  "₹ ${design["price"] ?? "0"}",
-                                  style: const TextStyle(
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.bold,
+                                Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        design["designNumber"] ?? "",
+                                        style: const TextStyle(
+                                          color: goldColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        "₹ ${design["price"] ?? "0"}",
+                                        style: const TextStyle(
+                                          color: Colors.green,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                      // Photo delete karne ke liye right side par ek chota button
-                      Positioned(
-                        top: 5,
-                        right: 5,
-                        child: CircleAvatar(
-                          backgroundColor: Colors.black54,
-                          radius: 16,
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            icon: const Icon(Icons.delete, color: Colors.redAccent, size: 16),
-                            onPressed: () async {
-                              await designBox.delete(design['id']);
-                              setState(() {}); // Screen refresh karne ke liye
-                            },
-                          ),
+                            Positioned(
+                              top: 5,
+                              right: 5,
+                              child: CircleAvatar(
+                                backgroundColor: Colors.black54,
+                                radius: 16,
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.redAccent,
+                                    size: 16,
+                                  ),
+                                  onPressed: () async {
+                                    await designBox.delete(
+                                      design["id"],
+                                    );
+
+                                    setState(() {});
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-      // Folder ke andar se bhi direct photos add karne ka button
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: goldColor,
-        foregroundColor: Colors.black,
-        onPressed: showUploadDialog,
-        child: const Icon(Icons.add),
+          ),
+        ],
       ),
     );
   }
 }
+
+                                            

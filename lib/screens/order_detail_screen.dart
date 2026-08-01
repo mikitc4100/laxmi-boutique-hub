@@ -178,6 +178,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(design.name, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(design.designNumber.isNotEmpty ? design.designNumber : "--", style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500)),
                 if (design.category.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(design.category, style: const TextStyle(color: goldColor, fontSize: 12)),

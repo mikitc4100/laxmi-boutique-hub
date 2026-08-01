@@ -4,6 +4,7 @@ class OrderDesignItem {
   final double price;
   final int quantity;
   final String category;
+  final String designNumber;
   final Map<String, dynamic> measurement;
   final String fitType;
   final String notes;
@@ -15,6 +16,7 @@ class OrderDesignItem {
     required this.price,
     required this.quantity,
     this.category = "",
+    this.designNumber = "",
     this.measurement = const {},
     this.fitType = "Regular",
     this.notes = "",
@@ -30,6 +32,7 @@ class OrderDesignItem {
       "price": price,
       "quantity": quantity,
       "category": category,
+      "designNumber": designNumber,
       "measurement": Map<String, dynamic>.from(measurement),
       "fitType": fitType,
       "notes": notes,
@@ -49,6 +52,7 @@ class OrderDesignItem {
       price: double.tryParse(map["price"]?.toString() ?? "") ?? 0,
       quantity: int.tryParse(map["quantity"]?.toString() ?? "") ?? 1,
       category: map["category"]?.toString() ?? "",
+      designNumber: map["designNumber"]?.toString() ?? "",
       measurement: measurement,
       fitType: map["fitType"]?.toString() ?? "Regular",
       notes: map["notes"]?.toString() ?? "",

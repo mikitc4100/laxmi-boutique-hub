@@ -10,6 +10,7 @@ class DatabaseService {
   static const String measurementBox = "measurements";
   static const String paymentBox = "payments";
   static const String designBox = "designs";
+  static const String settingsBox = "settings";
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -19,6 +20,7 @@ class DatabaseService {
     await Hive.openBox(measurementBox);
     await Hive.openBox(paymentBox);
     await Hive.openBox(designBox);
+    await Hive.openBox(settingsBox);
   }
 
   // ===========================
@@ -44,6 +46,10 @@ class DatabaseService {
   static Box getDesignBox() {
     return Hive.box(designBox);
   }
+
+  static Box getSettingsBox() {
+  return Hive.box(settingsBox);
+}
 
   // ===========================
   // CUSTOMER FUNCTIONS

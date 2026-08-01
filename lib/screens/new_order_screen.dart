@@ -1,9 +1,10 @@
-﻿import 'dart:io';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/order_model.dart';
 import '../services/database_service.dart';
 import '../utils/id_generator.dart';
+import '../utils/design_number_generator.dart';
 
 class NewOrderScreen extends StatefulWidget {
   final Map<String, dynamic>? order;
@@ -421,15 +422,40 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   }
 
   Future<void> saveOrder() async {
-    if (customerNameController.text.trim().isEmpty || mobileController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Name and Mobile are required!")));
+    if (customerNameController.text.trim().isEmpty ||
+        mobileController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text("Name and Mobile are required!")));
       return;
     }
 
     if (selectedDesigns.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Add at least one item before saving.")));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text("Add at least one item before saving.")));
       return;
     }
+
+    // Generate design numbers (if missing) before mapping
+    final designs = await Future.wait(selectedDesigns.map((d) async {
+      final String designNumber = d['designNumber']?.toString() ??
+          await DesignNumberGenerator.generate(
+              d['category']?.toString() ?? "Others");
+      final measurement = d['measurement'];
+      return {
+        'name': d['name']?.toString() ?? '',
+        'path': d['path']?.toString() ?? '',
+        'price': double.tryParse(d['price']?.toString() ?? '') ?? 0,
+        'quantity': int.tryParse(d['quantity']?.toString() ?? '') ?? 1,
+        'category': d['category']?.toString() ?? '',
+        'designNumber': designNumber,
+        'measurement': measurement is Map
+            ? Map<String, dynamic>.from(measurement)
+            : <String, dynamic>{},
+        'fitType': d['fitType']?.toString() ?? 'Regular',
+        'notes': d['notes']?.toString() ?? '',
+        'isCustomStitching': d['isCustomStitching'] == true,
+      };
+    }).toList());
 
     final orderMapPayload = {
       'orderId': orderId,
@@ -444,20 +470,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       'subtotal': subtotal,
       'balance': balance,
       'clothImagePath': _clothImagePath,
-      'designs': selectedDesigns.map((d) {
-        final measurement = d['measurement'];
-        return {
-          'name': d['name']?.toString() ?? "",
-          'path': d['path']?.toString() ?? "",
-          'price': double.tryParse(d['price'].toString()) ?? 0,
-          'quantity': int.tryParse(d['quantity'].toString()) ?? 1,
-          'category': d['category']?.toString() ?? "",
-          'measurement': measurement is Map ? Map<String, dynamic>.from(measurement) : <String, dynamic>{},
-          'fitType': d['fitType']?.toString() ?? "Regular",
-          'notes': d['notes']?.toString() ?? "",
-          'isCustomStitching': d['isCustomStitching'] == true,
-        };
-      }).toList(),
+      'designs': designs,
     };
 
     await DatabaseService.getOrderBox().put(orderId, orderMapPayload);

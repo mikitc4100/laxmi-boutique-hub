@@ -303,7 +303,7 @@ class _DesignGalleryScreenState
           backgroundColor: cardBg,
           elevation: 0,
           title: const Text(
-            "Premium Design Gallery",
+          "TEST 123",
             style: TextStyle(
               color: goldColor,
               fontWeight: FontWeight.bold,

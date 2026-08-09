@@ -24,6 +24,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final addressController = TextEditingController();
   final discountController = TextEditingController(text: "0");
   final advanceController = TextEditingController(text: "0");
+  final simpleAmountController = TextEditingController();
   final ImagePicker _clothPicker = ImagePicker();
 
   String? _clothImagePath;
@@ -77,16 +78,22 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   bool get isEditing => widget.order != null;
 
-  double get subtotal {
-    return selectedDesigns.fold<double>(
-      0,
-      (sum, design) {
-        final price = double.tryParse(design["price"].toString()) ?? 0;
-        final quantity = int.tryParse(design["quantity"].toString()) ?? 1;
-        return sum + (price * quantity);
-      },
-    );
+ double get subtotal {
+  if (selectedDesigns.isEmpty) {
+    return double.tryParse(simpleAmountController.text) ?? 0;
   }
+
+  return selectedDesigns.fold(
+    0,
+    (sum, design) {
+      final price = double.tryParse(design["price"].toString()) ?? 0;
+      final quantity =
+          int.tryParse(design["quantity"].toString()) ?? 1;
+
+      return sum + (price * quantity);
+    },
+  );
+}
 
   double get discount => double.tryParse(discountController.text) ?? 0;
   double get advance => double.tryParse(advanceController.text) ?? 0;
@@ -429,12 +436,6 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       return;
     }
 
-    if (selectedDesigns.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text("Add at least one item before saving.")));
-      return;
-    }
-
     // Generate design numbers (if missing) before mapping
     final designs = await Future.wait(selectedDesigns.map((d) async {
       final String designNumber = d['designNumber']?.toString() ??
@@ -592,8 +593,25 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            if (selectedDesigns.isEmpty)
-              const Text("Add at least one item to create the order.", style: TextStyle(color: Colors.grey)),
+            if (selectedDesigns.isEmpty) ...[
+  const SizedBox(height: 12),
+
+  TextField(
+    controller: simpleAmountController,
+    keyboardType: TextInputType.number,
+    decoration: const InputDecoration(
+      labelText: "Order Amount",
+      prefixText: "₹ ",
+      border: OutlineInputBorder(),
+    ),
+    onChanged: (_) {
+      setState(() {});
+    },
+  ),
+
+  const SizedBox(height: 12),
+],
+           
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
